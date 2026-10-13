@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   AlertCircle,
   AlertTriangle,
-  Check,
   CloudOff,
   Info,
   Send,
@@ -17,6 +16,7 @@ import { apiFetch, API_ENDPOINTS } from "@/utils/api";
 import {
   isEditable,
   type AdmissionApplication,
+  type AdmissionApplicationRow,
 } from "@/components/admisiones/admissionTypes";
 import type { SectionValues } from "@/components/admisiones/formFields";
 import {
@@ -77,26 +77,29 @@ type Step = {
   draft: UseAutosaveDraftResult<SectionValues, DraftMeta>;
 };
 
-/** Aviso junto al botón "Guardar sección": la sección tiene cambios que solo existen
- * en este navegador (borrador local) y todavía no llegaron al servidor. Se deriva de
+/** Aviso mientras el autoguardado remoto todavía no confirma los cambios. Se deriva de
  * `formState.isDirty`, el mismo dato que deja la tarjeta en "incompleta". */
-function UnsavedIndicator({ dirty }: { dirty: boolean }) {
-  if (!dirty) return <span />;
+function UnsavedIndicator({ dirty, saving }: { dirty: boolean; saving: boolean }) {
+  if (!dirty && !saving) return null;
   return (
-    <span className="inline-flex items-center gap-1.5 text-sm text-base-content/60">
-      <CloudOff className="h-4 w-4 text-warning" />
-      Cambios sin guardar · solo en este dispositivo
+    <span role="status" className="inline-flex items-center gap-1.5 text-sm text-base-content/60">
+      {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CloudOff className="h-4 w-4 text-warning" />}
+      {saving ? "Guardando en el servidor…" : "Pendiente de guardar en el servidor · autoguardado activo"}
     </span>
   );
 }
 
-export default function SolicitudWizard({ id }: { id: number }) {
+export default function SolicitudWizard({ id }: { id: string }) {
   const { go, back } = useGuardianNav();
 
   const [application, setApplication] = useState<AdmissionApplication | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [globalError, setGlobalError] = useState<string | null>(null);
+  const [previousApplications, setPreviousApplications] = useState<AdmissionApplicationRow[]>([]);
+  const [reuseFrom, setReuseFrom] = useState("");
+  const [reuseDismissed, setReuseDismissed] = useState(false);
+  const [reusing, setReusing] = useState(false);
 
   // Acordeón exclusivo: abrir una sección cierra la que estaba abierta (igual que el
   // acordeón interno de `GuardiansStep`). `null` = todas plegadas.
@@ -109,17 +112,15 @@ export default function SolicitudWizard({ id }: { id: number }) {
   const [sectionErrors, setSectionErrors] = useState<Record<string, string | null>>({});
 
   // --- Guardado -----------------------------------------------------------------
-  // Dos niveles, a propósito separados:
-  // - Borrador LOCAL (useAutosaveDraft): cada cambio del usuario se copia a
-  //   localStorage (~0.5s). Nunca toca el servidor. Sirve para no perder lo escrito si
-  //   recarga, cierra la pestaña o se queda sin red.
-  // - Servidor: SOLO con "Guardar sección" (o "Enviar solicitud", que guarda antes lo
-  //   pendiente). Ver la cabecera de hooks/useAutosaveDraft.ts para el porqué.
+  // Cada cambio va al borrador local y, tras una pausa, se envía al backend con
+  // versión por sección. «Enviar solicitud» espera cualquier guardado pendiente.
   //
   // `data_versions[<sección>]` que trajo el último GET/PATCH exitoso. Vive en un ref
   // (no en estado) porque se lee dentro de callbacks que no deben recrearse en cada
   // render; una sección ausente cuenta como versión 0.
   const sectionVersionsRef = useRef<Record<string, number>>({});
+  const remoteTimersRef = useRef<Record<string, number>>({});
+  const savesRef = useRef<Record<string, Promise<boolean> | undefined>>({});
   // Conflictos de versión pendientes de resolver, por sección. Se muestran de a uno
   // (ver `activeConflict` más abajo); el borrador local de esa sección NO se toca
   // hasta que el usuario elige una salida.
@@ -143,7 +144,7 @@ export default function SolicitudWizard({ id }: { id: number }) {
   const healthForm = useForm<SectionValues>({ defaultValues: {} });
 
   /**
-   * PATCH de una sección puntual (lo usa solo `saveSection`). Siempre manda `versions`
+   * PATCH de una sección puntual. Siempre manda `versions`
    * (el número que trajo el último GET/PATCH para esa sección): así ningún PATCH del
    * wizard sale sin `versions` (ver Paso 9).
    */
@@ -293,6 +294,7 @@ export default function SolicitudWizard({ id }: { id: number }) {
               s.form.reset(draft!.value, { keepDefaultValues: true });
               restored.push(s.key);
               toOpen.push(s.key);
+              scheduleRemoteSave(s);
               break;
             case "conflict":
               // Se muestra lo del borrador (es "lo mío" del modal) con los defaults del
@@ -336,6 +338,52 @@ export default function SolicitudWizard({ id }: { id: number }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
+  const scheduleRemoteSave = (s: Step) => {
+    window.clearTimeout(remoteTimersRef.current[s.key]);
+    remoteTimersRef.current[s.key] = window.setTimeout(() => {
+      if (s.form.formState.isDirty) void saveSection(s);
+    }, 1500);
+  };
+
+  useEffect(() => () => {
+    Object.values(remoteTimersRef.current).forEach(window.clearTimeout);
+  }, []);
+
+  useEffect(() => {
+    if (!application || Object.keys(application.data?.guardians ?? {}).length || reuseDismissed) return;
+    let active = true;
+    apiFetch(API_ENDPOINTS.admissionsApplications).then(async (res) => {
+      if (!res.ok || !active) return;
+      const rows = (await res.json()) as AdmissionApplicationRow[];
+      if (!active) return;
+      setPreviousApplications(rows.filter((row) => row.id !== id && !row.is_deleted));
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [application?.id, application?.data?.guardians, id, reuseDismissed]);
+
+  const reuseGuardians = async () => {
+    if (!reuseFrom) return;
+    setReusing(true);
+    try {
+      const res = await apiFetch(API_ENDPOINTS.admissionsApplication(reuseFrom));
+      if (!res.ok) throw new Error("No pudimos consultar la admisión anterior.");
+      const previous = (await res.json()) as AdmissionApplication;
+      const guardians = previous.data?.guardians ?? {};
+      if (!Object.keys(guardians).length) throw new Error("Esa admisión no tiene datos de acudientes para copiar.");
+      const result = await patchSection("guardians", guardians);
+      if (result.kind !== "ok") throw new Error("No pudimos copiar los datos de acudientes.");
+      guardiansForm.reset(result.application.data.guardians ?? guardians);
+      guardiansDraft.discard();
+      setApplication(result.application);
+      setReuseDismissed(true);
+      setOpenSection("guardians");
+    } catch (error) {
+      setGlobalError(error instanceof Error ? error.message : "No pudimos copiar los datos.");
+    } finally {
+      setReusing(false);
+    }
+  };
+
   // Puente RHF → borrador local. `form.watch(callback)` (imperativo, fuera del render)
   // en vez de `useWatch`: así ninguna tecla re-renderiza el wizard, que es justo el
   // motivo por el que Admisiones migró a RHF en el Paso 2.
@@ -362,6 +410,7 @@ export default function SolicitudWizard({ id }: { id: number }) {
         s.draft.push(values as SectionValues, {
           baseVersion: sectionVersionsRef.current[s.key] ?? 0,
         });
+        scheduleRemoteSave(s);
       });
       return unsubscribe;
     });
@@ -389,8 +438,8 @@ export default function SolicitudWizard({ id }: { id: number }) {
     setOpenSection((current) => (current === key ? null : key));
   };
 
-  /** Guarda una sección puntual (botón manual). Devuelve true si salió bien. */
-  const saveSection = async (s: Step): Promise<boolean> => {
+  /** Envía una sección al backend; las peticiones de la misma sección se serializan. */
+  const saveSectionNow = async (s: Step): Promise<boolean> => {
     setSavingKey(s.key);
     setSectionErrors((prev) => ({ ...prev, [s.key]: null }));
     const values = s.form.getValues();
@@ -400,9 +449,13 @@ export default function SolicitudWizard({ id }: { id: number }) {
       case "ok":
         setApplication(result.application);
         // Re-hidrata con lo confirmado por el servidor (limpia el estado "dirty").
-        s.form.reset((result.application.data?.[s.key] as SectionValues) ?? values);
-        // Ya está en el servidor: el borrador local sobra.
-        s.draft.discard();
+        if (valuesMatchServer(s.form.getValues(), values)) {
+          s.form.reset((result.application.data?.[s.key] as SectionValues) ?? values);
+          s.draft.discard();
+        } else {
+          s.draft.push(s.form.getValues(), { baseVersion: sectionVersionsRef.current[s.key] ?? 0 });
+          scheduleRemoteSave(s);
+        }
         // Guardar con éxito equivale a "conservar lo mío": cierra cualquier conflicto
         // pendiente de la sección (p. ej. uno detectado al cargar un borrador local,
         // que no pasa por un 409).
@@ -430,6 +483,18 @@ export default function SolicitudWizard({ id }: { id: number }) {
         setSectionErrors((prev) => ({ ...prev, [s.key]: result.message }));
         return false;
     }
+  };
+
+  const saveSection = async (s: Step): Promise<boolean> => {
+    const running = savesRef.current[s.key];
+    if (running) {
+      const ok = await running;
+      if (!ok || !s.form.formState.isDirty) return ok;
+    }
+    const task = saveSectionNow(s);
+    savesRef.current[s.key] = task;
+    try { return await task; }
+    finally { if (savesRef.current[s.key] === task) delete savesRef.current[s.key]; }
   };
 
   // --- Resolución del conflicto de versión (409 `section_version_conflict`) ------
@@ -480,6 +545,7 @@ export default function SolicitudWizard({ id }: { id: number }) {
 
   const handleSubmit = async () => {
     setGlobalError(null);
+    Object.values(remoteTimersRef.current).forEach(window.clearTimeout);
     // Guarda primero cualquier sección con algo que el servidor no tiene (cada una con
     // su propio PATCH, no un guardado global) antes de enviar la solicitud completa.
     // No basta `isDirty`: el pre-llenado del acudiente no marca la sección como
@@ -630,6 +696,21 @@ export default function SolicitudWizard({ id }: { id: number }) {
         </div>
       )}
 
+      {!reuseDismissed && previousApplications.length > 0 && !Object.keys(application?.data?.guardians ?? {}).length && (
+        <div className="rounded-lg border border-primary/30 bg-primary/5 p-4">
+          <p className="font-medium">¿Deseas usar los datos de padre, madre y acudiente de otra admisión?</p>
+          <p className="mt-1 text-sm text-base-content/70">Los datos del nuevo aspirante no se copiarán. Podrás editar todo lo que se complete.</p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <select aria-label="Admisión anterior" value={reuseFrom} onChange={(event) => setReuseFrom(event.target.value)} className="select select-bordered max-w-full">
+              <option value="">Elige una admisión anterior</option>
+              {previousApplications.map((row) => <option key={row.id} value={row.id}>{row.applicant_name} · {row.academic_year}</option>)}
+            </select>
+            <button type="button" disabled={!reuseFrom || reusing} onClick={reuseGuardians} className={primaryBtnClass}>{reusing ? "Copiando…" : "Sí, usar información"}</button>
+            <button type="button" onClick={() => setReuseDismissed(true)} className="btn btn-ghost">No, llenar manualmente</button>
+          </div>
+        </div>
+      )}
+
       {restoredSections.length > 0 && (
         <div
           role="status"
@@ -643,8 +724,7 @@ export default function SolicitudWizard({ id }: { id: number }) {
                 .map((s) => s.title)
                 .join(", ")}
             </strong>{" "}
-            que quedaron en este dispositivo. Revísalos y pulsa «Guardar sección» para
-            enviarlos.
+            que quedaron en este dispositivo. Revísalos; se enviarán automáticamente.
           </span>
           <button
             type="button"
@@ -664,7 +744,6 @@ export default function SolicitudWizard({ id }: { id: number }) {
         {STEPS.map((s) => {
           const StepComponent = s.Component;
           const sectionError = sectionErrors[s.key];
-          const isSaving = savingKey === s.key;
           const hasVersionConflict = !!versionConflicts[s.key];
           return (
             <SubSection
@@ -693,7 +772,8 @@ export default function SolicitudWizard({ id }: { id: number }) {
                   className="mt-4 flex items-start gap-3 rounded-xl border border-error/25 bg-error/5 p-4 text-sm text-base-content/80"
                 >
                   <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-error" />
-                  <span>{sectionError}</span>
+                  <span className="flex-1">{sectionError}</span>
+                  {!hasVersionConflict && <button type="button" className="font-medium text-primary underline" onClick={() => { void saveSection(s); }} disabled={savingKey === s.key}>Reintentar</button>}
                 </div>
               )}
 
@@ -709,26 +789,8 @@ export default function SolicitudWizard({ id }: { id: number }) {
                     Conflicto de versión — elige qué versión conservar
                   </button>
                 ) : (
-                  <UnsavedIndicator dirty={s.form.formState.isDirty} />
+                  <UnsavedIndicator dirty={s.form.formState.isDirty} saving={savingKey === s.key} />
                 )}
-                <button
-                  type="button"
-                  onClick={() => saveSection(s)}
-                  disabled={isSaving}
-                  className={primaryBtnClass}
-                >
-                  {isSaving ? (
-                    <>
-                      <Loader2 className="h-5 w-5 animate-spin" />
-                      Guardando…
-                    </>
-                  ) : (
-                    <>
-                      <Check className="h-4 w-4" />
-                      Guardar sección
-                    </>
-                  )}
-                </button>
               </div>
             </SubSection>
           );

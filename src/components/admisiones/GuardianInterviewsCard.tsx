@@ -17,7 +17,7 @@ interface Appointment {
 
 /** Pestaña "Entrevistas" del acudiente: las citas de la valoración (fecha, modalidad y
  * enlace). Nunca expone respuestas, puntajes ni conceptos: la valoración es interna. */
-export function GuardianInterviewsCard({ id }: { id: number }) {
+export function GuardianInterviewsCard({ id }: { id: string }) {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
 

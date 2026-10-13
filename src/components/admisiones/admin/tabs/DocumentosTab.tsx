@@ -21,7 +21,7 @@ export function DocumentosTab({
   pending,
   post,
 }: {
-  id: number;
+  id: string;
   documents: DocumentRow[];
   canReviewDocuments: boolean;
   busy: boolean;
@@ -29,6 +29,28 @@ export function DocumentosTab({
   post: PostFn;
 }) {
   const [rejecting, setRejecting] = useState<{ docType: string; reason: string } | null>(null);
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [approving, setApproving] = useState(false);
+  const [bulkResult, setBulkResult] = useState<string | null>(null);
+  const pendingDocs = documents.filter((doc) => doc.status === "CARGADO");
+
+  const approveMany = async () => {
+    const targets = selecting ? pendingDocs.filter((doc) => selected.has(doc.doc_type)) : pendingDocs;
+    if (!targets.length) return;
+    setApproving(true);
+    setBulkResult(null);
+    let approved = 0;
+    for (const doc of targets) {
+      const ok = await post(API_ENDPOINTS.admissionsDocumentReview(id),
+        { doc_type: doc.doc_type, action: "approve" }, { pendingKey: `doc-${doc.doc_type}-approve` });
+      if (ok) approved += 1;
+    }
+    setBulkResult(`${approved} de ${targets.length} documentos aprobados.`);
+    setSelected(new Set());
+    setSelecting(false);
+    setApproving(false);
+  };
 
   const reviewDocument = (
     docType: string,
@@ -50,19 +72,35 @@ export function DocumentosTab({
     );
 
   return (
+    <div>
+      {canReviewDocuments && pendingDocs.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <button type="button" disabled={approving} onClick={() => { setSelecting(!selecting); setSelected(new Set()); }}
+            className="btn btn-outline btn-primary w-full sm:w-44">{selecting ? "Cancelar selección" : "Seleccionar"}</button>
+          <button type="button" disabled={busy || approving || (selecting && selected.size === 0)}
+            onClick={approveMany} className="btn btn-primary ml-auto w-full sm:w-44">
+            {approving ? "Aprobando…" : selecting ? "Aprobar selección" : "Aprobar todo"}
+          </button>
+          {bulkResult && <span role="status" className={`basis-full ${metaTextClass}`}>{bulkResult}</span>}
+        </div>
+      )}
     <ul className="divide-y divide-base-300">
       {documents.map((doc) => (
         <li key={doc.doc_type} className="py-4 first:pt-0 last:pb-0">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className={itemTitleClass}>{doc.label}</p>
+              {selecting && doc.status === "CARGADO" && <label className="mb-2 flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={selected.has(doc.doc_type)} disabled={approving}
+                  onChange={(event) => setSelected((prev) => {
+                    const next = new Set(prev);
+                    if (event.target.checked) next.add(doc.doc_type); else next.delete(doc.doc_type);
+                    return next;
+                  })} /> Seleccionar
+              </label>}
+              <p className={itemTitleClass}>{doc.label}{!doc.required && <span className="ml-2 text-xs font-normal text-base-content/60">Opcional</span>}</p>
               <p className={`mt-0.5 ${metaTextClass}`}>
                 {doc.status_label}
-                {doc.sensitivity !== "normal" && (
-                  <span className="ml-2 rounded-full border border-base-300 px-2 py-0.5 text-xs text-base-content/70">
-                    {doc.sensitivity === "medical" ? "médico" : "sensible"}
-                  </span>
-                )}
+                <span className="ml-2 rounded-full border border-base-300 px-2 py-0.5 text-xs text-base-content/70">{doc.classification}</span>
               </p>
               {doc.reject_reason && (
                 <p className="mt-1 text-sm text-error">{doc.reject_reason}</p>
@@ -87,7 +125,7 @@ export function DocumentosTab({
                   <button
                     type="button"
                     onClick={() => reviewDocument(doc.doc_type, "approve")}
-                    disabled={busy}
+                    disabled={busy || approving}
                     title="Aprobar"
                     aria-label={`Aprobar ${doc.label ?? doc.doc_type}`}
                     className={`${iconBtnClass} ${iconHover.accent}`}
@@ -101,7 +139,7 @@ export function DocumentosTab({
                   <button
                     type="button"
                     onClick={() => setRejecting({ docType: doc.doc_type, reason: "" })}
-                    disabled={busy}
+                    disabled={busy || approving}
                     title="Rechazar"
                     aria-label={`Rechazar ${doc.label ?? doc.doc_type}`}
                     className={`${iconBtnClass} ${iconHover.error}`}
@@ -176,6 +214,7 @@ export function DocumentosTab({
         </li>
       )}
     </ul>
+    </div>
   );
 }
 

@@ -5,9 +5,10 @@
  * Matrículas (`ProfileTab`): tarjetas por sección y los tokens de `ui/textStyles`.
  */
 
+import { useState } from "react";
+import type { AdmissionApplication } from "@/components/admisiones/admissionTypes";
 import {
   cardClass,
-  cardHeaderClass,
   cardTitleClass,
   dataLabelClass,
   dataValueClass,
@@ -46,6 +47,7 @@ const LABELS: Record<string, string> = {
   lastname1: "Primer apellido", lastname2: "Segundo apellido",
   document_type: "Tipo de documento", id_number: "Documento",
   email: "Correo", phone: "Celular", work_phone: "Tel. trabajo",
+  is_working: "¿Se encuentra trabajando actualmente?",
   profession: "Profesión", religion: "Religión",
   company_name: "Empresa", company_address: "Dirección empresa",
   full_name: "Nombre / Razón social", relationship: "Parentesco",
@@ -60,9 +62,11 @@ const LABELS: Record<string, string> = {
   previous_school: "Colegio anterior", last_grade_completed: "Último grado",
   last_grade_other: "Último grado (otro)", last_year: "Año cursado",
   change_reason: "Motivo principal del cambio", change_reason_other: "Otro motivo",
-  repeated: "Repitió grado", difficulties: "Dificultades académicas",
+  repeated: "Repitió grado", difficulties: "Dificultades académicas y disciplinarias",
   hasRepeated: "¿Repitió?", grade: "Grado", reason: "Motivo",
-  hasDificulties: "¿Tiene dificultades?", dificulties: "Áreas", other: "Otra",
+  hasDificulties: "¿Tiene dificultades?", academic: "Académica", disciplinary: "Disciplinaria",
+  dificulties: "Áreas con dificultades", other: "Otra dificultad",
+  onset_context: "Desde cuándo y situaciones relacionadas",
   // Salud
   eps: "EPS", blood_abo: "Grupo sanguíneo", blood_rh: "RH",
   has_medical_condition: "¿Condición médica?", medical_condition_detail: "Detalle condición",
@@ -90,7 +94,7 @@ const FIELD_ORDER = [
   "country", "country_other", "department", "city", "barrio", "barrio_other",
   "address", "address_complement", "stratum", "lives_with_other",
   // Trabajo
-  "profession", "work_phone", "company_name", "company_address",
+  "profession", "is_working", "work_phone", "company_name", "company_address",
   // Académico
   "previous_school", "last_grade_completed", "last_grade_other", "last_year",
   "change_reason", "change_reason_other", "repeated", "difficulties",
@@ -139,6 +143,55 @@ function Row({ label, value }: { label: string; value: string }) {
       <dt className={dataLabelClass}>{label}</dt>
       <dd className={`whitespace-pre-line ${dataValueClass}`}>{value}</dd>
     </div>
+  );
+}
+
+function ageFromBirthDate(birthDate: string | null): number | null {
+  if (!birthDate) return null;
+  const [year, month, day] = birthDate.split("-").map(Number);
+  if (!year || !month || !day) return null;
+  const today = new Date();
+  return today.getFullYear() - year - (
+    today.getMonth() + 1 < month || (today.getMonth() + 1 === month && today.getDate() < day) ? 1 : 0
+  );
+}
+
+function displayEnum(value: string): string {
+  const label = value.replace(/_/g, " ").toLocaleLowerCase("es-CO");
+  return label.charAt(0).toLocaleUpperCase("es-CO") + label.slice(1);
+}
+
+const DOCUMENT_ABBREVIATIONS: Record<string, string> = {
+  RC: "R.C",
+  TI: "T.I",
+  CC: "C.C",
+  CE: "C.E",
+  PP: "P.P",
+  OTRO: "Otro",
+};
+
+function ApplicantSummary({ application }: { application: AdmissionApplication }) {
+  const { applicant } = application;
+  const age = ageFromBirthDate(applicant.birth_date);
+  const fields: [string, string | null | undefined][] = [
+    ["Nombre completo", applicant.full_name],
+    ["Edad actual", age === null ? null : `${age} años`],
+    ["Fecha de nacimiento", applicant.birth_date ? applicant.birth_date.split("-").reverse().join("/") : null],
+    ["Sexo", applicant.sex ? displayEnum(applicant.sex) : null],
+    ["Documento", applicant.id_number ? `${DOCUMENT_ABBREVIATIONS[applicant.id_type] ?? applicant.id_type} ${applicant.id_number}` : null],
+    ["Lugar de nacimiento", [applicant.birth_city, applicant.birth_department, applicant.birth_country].filter(Boolean).join(", ")],
+    ["Nacionalidad", applicant.nationality],
+    ["Grado solicitado", application.grade_name],
+    ["Año académico", String(application.academic_year)],
+    ["Tipo de aspirante", application.aspirant_type ? displayEnum(application.aspirant_type) : null],
+  ];
+
+  return (
+    <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+      {fields.filter(([, value]) => value).map(([label, value]) => (
+        <Row key={label} label={label} value={value!} />
+      ))}
+    </dl>
   );
 }
 
@@ -235,37 +288,42 @@ function SectionFields({ data }: { data: Record<string, unknown> }) {
 }
 
 export function ApplicationDataView({
-  data,
+  application,
 }: {
-  data: Record<string, Record<string, unknown>>;
+  application: AdmissionApplication;
 }) {
+  const [openSection, setOpenSection] = useState<string | null>("applicant");
+  const { data } = application;
   const sections = SECTION_ORDER.filter((s) => data?.[s]);
   const extra = Object.keys(data ?? {}).filter((s) => !SECTION_ORDER.includes(s));
-  const all = [...sections, ...extra];
-
-  if (all.length === 0) {
-    return (
-      <p className="text-sm text-base-content/60">
-        El acudiente aún no ha diligenciado el formulario.
-      </p>
-    );
-  }
+  const all = ["applicant", ...sections, ...extra];
 
   return (
     <div className="space-y-4">
+      {all.length === 1 && <p className="text-sm text-base-content/60">El acudiente aún no ha diligenciado el formulario.</p>}
       {all.map((sectionKey) => (
-        <section key={sectionKey} className={cardClass}>
-          <header className={cardHeaderClass}>
-            <h3 className={cardTitleClass}>{SECTION_TITLES[sectionKey] ?? sectionKey}</h3>
-          </header>
-          <div className="p-5">
-            {sectionKey === "guardians" ? (
-              <GuardiansView data={data[sectionKey] as Record<string, unknown>} />
-            ) : (
-              <SectionFields data={data[sectionKey] as Record<string, unknown>} />
-            )}
+        <details key={sectionKey} open={openSection === sectionKey} className={`${cardClass} collapse collapse-arrow`}>
+          <summary
+            onClick={(event) => {
+              event.preventDefault();
+              setOpenSection((current) => current === sectionKey ? null : sectionKey);
+            }}
+            className={`collapse-title !px-5 !py-4 ${cardTitleClass}`}
+          >
+            {sectionKey === "applicant" ? "Datos del aspirante" : SECTION_TITLES[sectionKey] ?? sectionKey}
+          </summary>
+          <div className="collapse-content !px-5">
+            <div className="border-t border-base-300 pt-5">
+              {sectionKey === "applicant" ? (
+                <ApplicantSummary application={application} />
+              ) : sectionKey === "guardians" ? (
+                <GuardiansView data={data[sectionKey] as Record<string, unknown>} />
+              ) : (
+                <SectionFields data={data[sectionKey] as Record<string, unknown>} />
+              )}
+            </div>
           </div>
-        </section>
+        </details>
       ))}
     </div>
   );

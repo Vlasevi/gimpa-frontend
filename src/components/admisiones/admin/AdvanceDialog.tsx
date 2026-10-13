@@ -19,7 +19,7 @@ export function AdvanceDialog({
   onDone,
   flash,
 }: {
-  id: number;
+  id: string;
   isOpen: boolean;
   onClose: () => void;
   onDone: () => void;

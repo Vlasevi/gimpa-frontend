@@ -47,6 +47,8 @@ export type SubSectionStatus = "complete" | "incomplete" | "error";
 
 export interface SubSectionProps {
   title: string;
+  /** Nivel del encabezado; h3 conserva el comportamiento de los formularios existentes. */
+  headingLevel?: 2 | 3;
   /** Línea secundaria opcional bajo el título (p. ej. un resumen corto de la sección). */
   subtitle?: string;
   children: ReactNode;
@@ -71,6 +73,7 @@ const STATUS_TONE = {
 
 export function SubSection({
   title,
+  headingLevel = 3,
   subtitle,
   children,
   open,
@@ -84,6 +87,7 @@ export function SubSection({
   const regionId = `${useId()}-region`;
   const statusText =
     status === "complete" ? "Completa" : status === "error" ? "Con datos por corregir" : undefined;
+  const HeadingTag = headingLevel === 2 ? "h2" : "h3";
 
   return (
     <div
@@ -100,7 +104,7 @@ export function SubSection({
           `rounded-b-lg` solo cuando está CERRADO, porque ahí el botón ocupa
           visualmente el bloque completo (sin contenido debajo); abierto, la esquina
           inferior ya no es responsabilidad del botón. */}
-      <h3 className="m-0">
+      <HeadingTag className="m-0">
         <button
           type="button"
           onClick={onToggle}
@@ -134,7 +138,7 @@ export function SubSection({
             aria-hidden="true"
           />
         </button>
-      </h3>
+      </HeadingTag>
 
       {/* Animación grid-rows-[0fr]/[1fr]: anima a la altura real del contenido en vez
           de a un max-height arbitrario, y evita el "salto" del mount/unmount condicional. */}

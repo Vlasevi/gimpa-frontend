@@ -29,7 +29,7 @@ export function AvanzarTab({
   flash,
   onChanged,
 }: {
-  id: number;
+  id: string;
   /** Estado actual del expediente: cuando cambia (desde otra pestaña) se recargan las opciones. */
   status: string;
   canDecide: boolean;

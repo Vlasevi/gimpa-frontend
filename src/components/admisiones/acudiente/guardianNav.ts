@@ -15,8 +15,8 @@ export const ADMISSIONS_PATH = "/admisiones";
 export type GuardianView =
   | { view: "list" }
   | { view: "new" }
-  | { view: "detail"; id: number }
-  | { view: "form"; id: number };
+  | { view: "detail"; id: string }
+  | { view: "form"; id: string };
 
 const LIST: GuardianView = { view: "list" };
 
@@ -25,7 +25,7 @@ function parseView(state: unknown): GuardianView {
   if (!state || typeof state !== "object") return LIST;
   const s = state as { view?: unknown; id?: unknown };
   if (s.view === "new") return { view: "new" };
-  if ((s.view === "detail" || s.view === "form") && typeof s.id === "number") {
+  if ((s.view === "detail" || s.view === "form") && typeof s.id === "string") {
     return { view: s.view, id: s.id };
   }
   return LIST;

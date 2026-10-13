@@ -42,7 +42,7 @@ export interface Scoring {
   max: number | null; step: number | null; required?: boolean; scale_ref?: string;
   rubric: { id: string; label: string; max: number; step?: number; descriptor: string }[] | null;
 }
-type TextContent = { text: string };
+type TextContent = { text: string; heading?: string; order_items?: string[]; choices?: string[] };
 type GroupConfig = { number?: number | string | null; code?: string; duration?: string;
   expected_evidence?: string | null; criterion?: string | null; aggregation?: "sum"; key?: string;
   average?: { mode: "mean"; exclude: string[]; decimals: number } };
@@ -52,10 +52,11 @@ export type ContentNode =
   | NodeBase<"reference_table", { headers: string[]; rows: string[][] }, null>
   | NodeBase<"reference_image", { src: string; alt: string }, null>
   | NodeBase<"question", TextContent, { number?: number; reference_ids: string[] | null;
-      response: { input: "textarea"; required: boolean } | null; scoring: Scoring | null }>
+      response: { input: "textarea" | "ordering" | "choice"; required: boolean } | null; scoring: Scoring | null }>
   | NodeBase<"indicator", TextContent, { required: boolean; scoring: Scoring; record: { support: boolean; evidence: boolean } }>
   | NodeBase<"field", null, { input: FieldSpec["type"] | "checkbox"; required: boolean;
-      options: string[] | null; placeholder?: string | null; layout: { full: boolean; starts_row: boolean | null } }>
+      options: string[] | null; placeholder?: string | null; widget?: "pills";
+      layout: { full: boolean; starts_row: boolean | null } }>
   | NodeBase<"validity", null, { required: boolean; catalog_ref: string }>
   | NodeBase<"consolidation_dimension", null, { sources: { value: string; label: string }[] }>
   | NodeBase<"concept", null, { required: boolean; options: { value: string; label: string; description: string }[] }>
@@ -129,8 +130,7 @@ export interface ValidityValue {
 
 export interface ActivityDetail {
   application: {
-    id: number;
-    code: string;
+    id: string;
     applicant_name: string;
     grade: string;
     age: string;
@@ -177,6 +177,11 @@ export interface ActivityDetail {
   sources?: {
     exam: ExamResult | null; exam_validity: ValidityValue | null;
     teacher_package: { code: string; version: string; stage: string; title: string; label: string; route_label: string };
+  };
+  psych_stage?: {
+    stage: string;
+    can_change: boolean;
+    stages: { suggested: string; age: string; options: StageOption[] };
   };
 }
 

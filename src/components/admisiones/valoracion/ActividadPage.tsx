@@ -1,17 +1,15 @@
 /**
  * `/admisiones/:id/:actividad`: el formulario de una actividad de la valoración.
  *
- * Se abre en otra pestaña desde el expediente. Cada instrumento del paquete es una
- * tarjeta con su propio `useForm()` y su propio "Guardar" (PATCH por instrumento, con
- * versión para no pisar lo guardado desde otro lugar). Mientras se escribe, una copia
- * local evita perder lo escrito si se cierra la pestaña. "Marcar como completada" pide
- * al backend que verifique lo obligatorio.
+ * Se abre en otra pestaña desde el expediente. Cada instrumento tiene su propio
+ * formulario, borrador local automático y guardado explícito por instrumento.
+ * "Marcar como completada" pide al backend que verifique lo obligatorio.
  */
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
-import { AlertCircle, CheckCircle2, Eye, Pencil, Save } from "lucide-react";
+import { AlertCircle, CheckCircle2, ChevronDown, Eye, Info, Loader2, Pencil } from "lucide-react";
 
 import { apiFetch, API_ENDPOINTS } from "@/utils/api";
 import { useAutosaveDraft } from "@/hooks/useAutosaveDraft";
@@ -19,20 +17,19 @@ import { useToast } from "@/hooks/use-toast";
 import { Toast } from "@/components/ui/Toast";
 import { SubSection } from "@/components/ui/SubSection";
 import { LoadingState } from "@/components/ui/LoadingState";
-import { BusyLabel } from "@/components/ui/BusyLabel";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { outlineBtnClass, primaryBtnClass } from "@/components/ui/formStyles";
 import { cardClass, dataLabelClass, dataValueClass, metaTextClass, titleClass } from "@/components/ui/textStyles";
 import type { SectionValues } from "@/components/ui/fields/types";
 import {
   NodeView,
-  InstructionNotice,
   ExamResultTable,
   SELF_READONLY,
   toFormValues,
   toServerValues,
 } from "@/components/admisiones/valoracion/blocks";
 import { ExamStageDialog } from "@/components/admisiones/valoracion/ExamStageDialog";
+import { PsychStageDialog } from "@/components/admisiones/valoracion/PsychStageDialog";
 import {
   ACTIVITY_LABELS,
   formatWhen,
@@ -49,6 +46,19 @@ interface DraftMeta {
   baseVersion: number;
 }
 
+function meaningfulValues(value: unknown): unknown {
+  if (typeof value === "string") return value.trim() || undefined;
+  if (Array.isArray(value)) return value.length ? value.map(meaningfulValues) : undefined;
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .map(([key, item]) => [key, meaningfulValues(item)] as const)
+      .filter(([, item]) => item !== undefined)
+      .sort(([a], [b]) => a.localeCompare(b));
+    return entries.length ? Object.fromEntries(entries) : undefined;
+  }
+  return value === null ? undefined : value;
+}
+
 function ActivityData({ label, children }: { label: string; children: ReactNode }) {
   return <div className="min-w-0">
     <dt className={dataLabelClass}>{label}:</dt>
@@ -57,7 +67,7 @@ function ActivityData({ label, children }: { label: string; children: ReactNode 
 }
 
 /** Identificación legible de la actividad, sin códigos internos de las plantillas. */
-export function ActivityHeader({ detail, onChangeExam }: { detail: ActivityDetail; onChangeExam: () => void }) {
+export function ActivityHeader({ detail, onChangeExam, onChangePsych }: { detail: ActivityDetail; onChangeExam: () => void; onChangePsych: () => void }) {
   const { activity, application } = detail;
   const ages = detail.package.ages;
   const targetAge = ages?.length === 2 ? `${ages[0] === ages[1] ? ages[0] : ages.join("–")} años` : null;
@@ -65,10 +75,23 @@ export function ActivityHeader({ detail, onChangeExam }: { detail: ActivityDetai
   return (
     <header className={`${cardClass} space-y-4 p-5`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h1 className={`${titleClass} text-2xl`}>{activity.label}</h1>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-0">
+          <h1 className={`${titleClass} text-2xl`}>{activity.label}</h1>
+          {detail.exam?.route_label && <p className={`${metaTextClass} mt-1`}>Ruta docente: {detail.exam.route_label}</p>}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
           <span className={`badge badge-soft ${done ? "badge-success" : "badge-info"}`}>{activity.status_label}</span>
           {!detail.can_edit && <span className="badge badge-ghost">Solo lectura</span>}
+          {detail.exam?.can_change && (
+            <button type="button" onClick={onChangeExam} className={`${outlineBtnClass} btn-sm gap-2`}>
+              <Pencil className="h-4 w-4" aria-hidden="true" /> Cambiar examen
+            </button>
+          )}
+          {detail.psych_stage?.can_change && (
+            <button type="button" onClick={onChangePsych} className={`${outlineBtnClass} btn-sm gap-2`}>
+              <Pencil className="h-4 w-4" aria-hidden="true" /> Cambiar etapa psicológica
+            </button>
+          )}
         </div>
       </div>
       <dl className="grid gap-x-6 gap-y-4 border-t border-base-300 pt-4 sm:grid-cols-2">
@@ -87,18 +110,61 @@ export function ActivityHeader({ detail, onChangeExam }: { detail: ActivityDetai
           Completada por {activity.completed_by_name} el {formatWhen(activity.completed_at)}.
         </p>
       )}
-      {detail.exam && (detail.exam.route_label || detail.exam.can_change) && (
-        <div className="flex flex-wrap items-center gap-3 border-t border-base-300 pt-4">
-          {detail.exam.route_label && <p className={metaTextClass}><strong>Ruta docente:</strong> {detail.exam.route_label}</p>}
-          {detail.exam.can_change && (
-            <button type="button" onClick={onChangeExam} className={outlineBtnClass}>
-              <Pencil className="h-4 w-4" aria-hidden="true" />
-              Cambiar examen
-            </button>
+    </header>
+  );
+}
+
+function ApplicationGuidance({ detail }: { detail: ActivityDetail }) {
+  const [referencesOpen, setReferencesOpen] = useState(false);
+  const referencesId = useId();
+  const references = Object.entries(detail.methodology.age_references ?? {});
+  if (!detail.exam && !detail.package.central_rule && references.length === 0) return null;
+
+  return (
+    <section aria-labelledby="application-guidance-title" className="overflow-hidden rounded-lg border border-base-300 bg-base-100">
+      <div className="flex items-start gap-3 p-4 sm:p-5">
+        <Info className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+        <div className="min-w-0 space-y-2">
+          <h2 id="application-guidance-title" className="font-medium text-base-content">Guía de aplicación</h2>
+          {detail.exam && (
+            <p className="text-sm text-base-content/80">
+              El estudiante responde en el cuadernillo impreso. Aquí registras la calificación y adjuntas la hoja escaneada como evidencia.
+            </p>
+          )}
+          {detail.package.central_rule && (
+            <p className="whitespace-pre-line text-sm leading-relaxed text-base-content/70">{detail.package.central_rule}</p>
           )}
         </div>
+      </div>
+      {references.length > 0 && (
+        <div className="border-t border-base-300">
+          <h3>
+            <button
+              type="button"
+              onClick={() => setReferencesOpen((open) => !open)}
+              aria-expanded={referencesOpen}
+              aria-controls={referencesId}
+              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-medium text-primary transition-colors hover:bg-base-200/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary sm:px-5"
+            >
+              Referencias de interpretación por edad
+              <ChevronDown className={`h-4 w-4 shrink-0 transition-transform duration-200 motion-reduce:transition-none ${referencesOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+            </button>
+          </h3>
+          <div className={`grid transition-all duration-300 ease-in-out motion-reduce:transition-none ${referencesOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
+            <div id={referencesId} role="region" aria-label="Referencias de interpretación por edad" className="overflow-hidden" {...(referencesOpen ? {} : { inert: "" })}>
+              <dl className="grid gap-4 border-t border-base-300 px-4 py-4 text-sm sm:grid-cols-3 sm:px-5">
+                {references.map(([age, reference]) => (
+                  <div key={age}>
+                    <dt className="font-semibold text-base-content">{age} años</dt>
+                    <dd className="mt-1 leading-relaxed text-base-content/70">{reference}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </div>
+        </div>
       )}
-    </header>
+    </section>
   );
 }
 
@@ -111,6 +177,7 @@ function InstrumentCard({
   answerKey,
   flash,
   onReference,
+  onPendingChange,
 }: {
   instrument: Instrument;
   detail: ActivityDetail;
@@ -120,39 +187,54 @@ function InstrumentCard({
   answerKey: AnswerKey | null;
   flash: Flash;
   onReference: (id: string) => void;
+  onPendingChange: (id: string, pending: boolean) => void;
 }) {
   const label = instrumentLabel(instrument);
   const canEdit = detail.can_edit;
+  const attachmentOnly = !!instrument.children?.length && instrument.children.every((block) => block.type === "attachment");
   const serverValues = toFormValues(instrument, detail.answers[instrument.id] ?? {});
   const form = useForm<SectionValues>({ defaultValues: serverValues });
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [restored, setRestored] = useState(false);
+  const savingRef = useRef(false);
   const versionRef = useRef(detail.data_versions[instrument.id] ?? 0);
   const draft = useAutosaveDraft<SectionValues, DraftMeta>({
     key: `valoracion:${detail.schema_revision}:${detail.application.id}:${detail.activity.kind}:${detail.package.code}:${detail.package.version}:${detail.exam?.revision ?? "inicial"}:${instrument.id}`,
-    enabled: canEdit,
+    enabled: canEdit && !attachmentOnly,
   });
 
-  // Recupera lo escrito y no guardado, si se escribió sobre la versión que hay en el
-  // servidor (si alguien guardó después, el borrador ya no aplica y se descarta).
   useEffect(() => {
-    if (!canEdit) return;
+    if (detail.activity.status === "COMPLETADA") draft.discard();
+  }, [detail.activity.status, draft.discard]);
+
+  // El borrador se separa por UUID, actividad, paquete, revisión e instrumento.
+  // Nunca se descarta por una versión distinta: el profesional decide si lo guarda.
+  useEffect(() => {
+    if (!canEdit || attachmentOnly) return;
     const stored = draft.peekDraft();
     if (!stored) return;
-    if (stored.meta?.baseVersion === versionRef.current) {
-      form.reset(stored.value, { keepDefaultValues: true });
-      setRestored(true);
-    } else {
+    if (JSON.stringify(meaningfulValues(stored.value)) === JSON.stringify(meaningfulValues(serverValues))) {
       draft.discard();
+      return;
+    }
+    form.reset(stored.value, { keepDefaultValues: true });
+    setRestored(true);
+    onPendingChange(instrument.id, true);
+    if (stored.meta?.baseVersion !== versionRef.current) {
+      setSaveError("El servidor cambió desde que se creó este borrador. Revisa las respuestas antes de guardarlo.");
     }
     // Solo al montar.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
+    if (attachmentOnly) return;
     const { unsubscribe } = form.watch((values, { name }) => {
       if (name === undefined || !form.formState.isDirty) return;
       draft.push(values as SectionValues, { baseVersion: versionRef.current });
+      setSaveError(null);
+      onPendingChange(instrument.id, true);
     });
     return unsubscribe;
     // `form` y `draft` mantienen identidad entre renders.
@@ -160,14 +242,17 @@ function InstrumentCard({
   }, []);
 
   const save = async () => {
+    if (savingRef.current || !canEdit || attachmentOnly) return;
+    savingRef.current = true;
     setSaving(true);
+    const snapshot = form.getValues();
     try {
       const res = await apiFetch(API_ENDPOINTS.admissionsActivity(detail.application.id, detail.activity.slug), {
         method: "PATCH",
         body: JSON.stringify({
           instrument: instrument.id,
           schema_revision: detail.schema_revision,
-          data: toServerValues(instrument, form.getValues()),
+          data: toServerValues(instrument, snapshot),
           version: versionRef.current,
           package_code: detail.package.code,
           package_version: detail.package.version,
@@ -176,57 +261,60 @@ function InstrumentCard({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
+        setSaveError(null);
         const next = data as ActivityDetail;
         versionRef.current = next.data_versions[instrument.id] ?? versionRef.current + 1;
-        form.reset(toFormValues(instrument, next.answers[instrument.id] ?? {}));
-        draft.discard();
-        setRestored(false);
+        const confirmed = toFormValues(instrument, next.answers[instrument.id] ?? {});
+        if (JSON.stringify(meaningfulValues(snapshot)) !== JSON.stringify(meaningfulValues(confirmed))) {
+          setSaveError("El servidor no confirmó todas las respuestas. Se conservan en este dispositivo; revisa el instrumento.");
+          onPendingChange(instrument.id, true);
+        } else if (JSON.stringify(form.getValues()) === JSON.stringify(snapshot)) {
+          form.reset(snapshot);
+          draft.discard();
+          setRestored(false);
+          onPendingChange(instrument.id, false);
+          flash("success", "Instrumento guardado exitosamente.");
+        } else {
+          draft.push(form.getValues(), { baseVersion: versionRef.current });
+          onPendingChange(instrument.id, true);
+          flash("success", "Instrumento guardado. Hay cambios posteriores pendientes.");
+        }
         onDetail(next);
-        // Lo obligatorio que sigue faltando en este instrumento (el backend lo nombra
-        // "Título (Instrumento N): campo").
-        const prefix = `${label}: `;
-        const missing = next.missing.filter((m) => m.startsWith(prefix)).map((m) => m.slice(prefix.length));
-        flash(
-          "success",
-          missing.length
-            ? `Guardado. Aún falta: ${missing.slice(0, 3).join("; ")}${missing.length > 3 ? "…" : ""}.`
-            : `Guardado: ${label}.`,
-        );
       } else if (res.status === 409) {
+        setSaveError("Este instrumento cambió en otro lugar. Recarga la página antes de continuar.");
         flash("error", "Este instrumento se guardó desde otro lugar. Recarga la página para ver lo último.");
       } else {
+        setSaveError(typeof data?.detail === "string" ? data.detail : "No pudimos guardar el instrumento.");
         flash("error", typeof data?.detail === "string" ? data.detail : "No pudimos guardar el instrumento.");
       }
     } catch {
+      setSaveError("No pudimos conectar con el servidor.");
       flash("error", "No pudimos conectar con el servidor.");
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
 
-  const saved = (detail.data_versions[instrument.id] ?? 0) > 0;
-  const status = saved && !form.formState.isDirty ? "complete" : "incomplete";
+  const saved = attachmentOnly ? detail.has_attachment : (detail.data_versions[instrument.id] ?? 0) > 0;
+  const status = saved && (attachmentOnly || !form.formState.isDirty) ? "complete" : "incomplete";
 
   return (
     <SubSection
       id={`inst-${instrument.id}`}
       title={label}
+      headingLevel={2}
       subtitle={restored ? "Tienes cambios sin guardar recuperados en este dispositivo." : undefined}
       open={open}
       onToggle={onToggle}
       status={canEdit ? status : undefined}
     >
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          save();
-        }}
-        className="space-y-6"
-      >
+      <div className="space-y-6">
         {(instrument.children ?? []).map((block) => {
           const view = (
             <NodeView
               node={block}
+              headingLevel={3}
               control={form.control}
               register={form.register}
               setValue={form.setValue}
@@ -247,17 +335,16 @@ function InstrumentCard({
           );
         })}
 
-        {canEdit && (
-          <div className="flex justify-end border-t border-base-300 pt-4">
-            <button type="submit" disabled={saving} className={primaryBtnClass}>
-              <BusyLabel busy={saving} busyText="Guardando…">
-                <Save className="h-4 w-4" />
-                Guardar
-              </BusyLabel>
-            </button>
+        {canEdit && !attachmentOnly && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-base-300 pt-4">
+          <div role="status" className={saveError ? "text-sm text-error" : metaTextClass}>
+            {saveError || (saving ? "Guardando en el servidor…" : form.formState.isDirty ? "Borrador en este dispositivo · pendiente de guardar" : saved ? "Guardado en el servidor" : "Sin respuestas guardadas")}
           </div>
-        )}
-      </form>
+          <button type="button" onClick={() => { void save(); }} disabled={saving || (!form.formState.isDirty && !saveError)} className={primaryBtnClass}>
+            {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+            {saving ? "Guardando…" : "Guardar instrumento"}
+          </button>
+        </div>}
+      </div>
     </SubSection>
   );
 }
@@ -313,13 +400,15 @@ function SourcesPanel({ detail }: { detail: ActivityDetail }) {
 
 export default function ActividadPage() {
   const { id = "", actividad = "" } = useParams();
-  const appId = Number(id);
+  const appId = id;
   const [detail, setDetail] = useState<ActivityDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [answerKey, setAnswerKey] = useState<AnswerKey | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [changingExam, setChangingExam] = useState(false);
+  const [changingPsych, setChangingPsych] = useState(false);
+  const [pendingInstruments, setPendingInstruments] = useState<Set<string>>(new Set());
   const { toast, flash } = useToast();
 
   const load = useCallback(async () => {
@@ -392,29 +481,16 @@ export default function ActividadPage() {
   if (!detail) return <LoadingState label="Cargando actividad…" />;
 
   const { activity } = detail;
+  const incompleteInstruments = detail.instruments.filter((instrument) =>
+    detail.missing.some((message) => message.startsWith(`${instrumentLabel(instrument)}: `))
+  );
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6">
       <Toast toast={toast} />
 
-      <ActivityHeader detail={detail} onChangeExam={() => setChangingExam(true)} />
-
-      {detail.package.central_rule && (
-        <InstructionNotice title="Indicaciones de aplicación">
-          <p className="whitespace-pre-line">{detail.package.central_rule}</p>
-        </InstructionNotice>
-      )}
-
-      {detail.methodology.age_references && Object.keys(detail.methodology.age_references).length > 0 && (
-        <details className="rounded-lg border border-base-300 bg-base-100 p-4">
-          <summary className="cursor-pointer text-sm font-medium">Referencias de interpretación por edad</summary>
-          <dl className="mt-3 space-y-3 text-sm">
-            {Object.entries(detail.methodology.age_references).map(([age, reference]) => (
-              <div key={age}><dt className="font-medium">{age} años</dt><dd className="mt-1 text-base-content/70">{reference}</dd></div>
-            ))}
-          </dl>
-        </details>
-      )}
+      <ActivityHeader detail={detail} onChangeExam={() => setChangingExam(true)} onChangePsych={() => setChangingPsych(true)} />
+      <ApplicationGuidance detail={detail} />
 
       <SourcesPanel detail={detail} />
       {!!detail.exam?.structure?.methodology_warnings?.length && (
@@ -432,21 +508,26 @@ export default function ActividadPage() {
             detail={detail}
             open={open.has(inst.id)}
             onToggle={() =>
-              setOpen((prev) => {
-                const next = new Set(prev);
-                if (next.has(inst.id)) next.delete(inst.id);
-                else next.add(inst.id);
-                return next;
-              })
+              setOpen((prev) => prev.has(inst.id) ? new Set() : new Set([inst.id]))
             }
             onDetail={setDetail}
             answerKey={answerKey}
             flash={flash}
+            onPendingChange={(instrumentId, pending) => setPendingInstruments((prev) => {
+              const next = new Set(prev);
+              if (pending) next.add(instrumentId); else next.delete(instrumentId);
+              return next;
+            })}
             onReference={(referenceId) => {
               const target = detail.instruments.find((instrument) => [...walkNodes([instrument])].some((node) => node.id === referenceId));
               if (!target) return;
-              setOpen((previous) => new Set([...previous, target.id]));
-              requestAnimationFrame(() => document.getElementById(referenceId)?.scrollIntoView({ behavior: "smooth", block: "center" }));
+              setOpen(new Set([target.id]));
+              requestAnimationFrame(() => {
+                const element = document.getElementById(referenceId);
+                const reading = element instanceof HTMLDetailsElement ? element : element?.closest("details");
+                if (reading instanceof HTMLDetailsElement) reading.open = true;
+                element?.scrollIntoView({ behavior: "smooth", block: "center" });
+              });
             }}
           />
         ))}
@@ -458,8 +539,8 @@ export default function ActividadPage() {
             <div>
               <p className="font-medium text-base-content">Falta para completar</p>
               <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-base-content/70">
-                {detail.missing.map((m) => (
-                  <li key={m}>{m}</li>
+                {incompleteInstruments.map((instrument) => (
+                  <li key={instrument.id}>{instrumentLabel(instrument)}</li>
                 ))}
               </ul>
             </div>
@@ -470,7 +551,7 @@ export default function ActividadPage() {
             <button
               type="button"
               onClick={() => setConfirming(true)}
-              disabled={detail.missing.length > 0}
+              disabled={detail.missing.length > 0 || pendingInstruments.size > 0}
               className="btn btn-success gap-2 text-white"
             >
               <CheckCircle2 className="h-4 w-4" />
@@ -492,10 +573,20 @@ export default function ActividadPage() {
           onDone={() => {
             setChangingExam(false);
             setAnswerKey(null);
+            setPendingInstruments(new Set());
             load();
           }}
         />
       )}
+      {detail.psych_stage && <PsychStageDialog
+        id={appId}
+        isOpen={changingPsych}
+        current={detail.psych_stage.stage}
+        options={detail.psych_stage.stages.options}
+        onClose={() => setChangingPsych(false)}
+        onDone={() => { setChangingPsych(false); setPendingInstruments(new Set()); load(); }}
+        flash={flash}
+      />}
 
       <ConfirmDialog
         isOpen={confirming}

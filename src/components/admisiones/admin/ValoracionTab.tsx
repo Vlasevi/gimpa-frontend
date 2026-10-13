@@ -216,7 +216,7 @@ function AssignForm({
   footerSlot,
   onFooterInUse,
 }: {
-  id: number;
+  id: string;
   summary: EvaluationSummary;
   onSaved: (s: EvaluationSummary) => void;
   /** Pie del expediente, donde van "Cancelar" y "Guardar asignación". */
@@ -482,7 +482,7 @@ export function ValoracionTab({
   footerSlot,
   onFooterInUse,
 }: {
-  id: number;
+  id: string;
   perms: Perms;
   flash: FlashFn;
   onChanged: () => void;

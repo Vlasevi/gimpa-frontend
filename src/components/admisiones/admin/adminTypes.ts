@@ -33,6 +33,8 @@ export interface DocumentRow {
   doc_type: string;
   label: string;
   sensitivity: string;
+  classification: string;
+  required: boolean;
   status: string;
   status_label: string;
   url: string | null;

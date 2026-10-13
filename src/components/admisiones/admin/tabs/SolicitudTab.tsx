@@ -7,8 +7,8 @@
 import { ApplicationDataView } from "@/components/admisiones/admin/ApplicationDataView";
 import type { AdmissionApplication } from "@/components/admisiones/admissionTypes";
 
-export function SolicitudTab({ data }: { data: AdmissionApplication["data"] }) {
-  return <ApplicationDataView data={data} />;
+export function SolicitudTab({ application }: { application: AdmissionApplication }) {
+  return <ApplicationDataView application={application} />;
 }
 
 export default SolicitudTab;

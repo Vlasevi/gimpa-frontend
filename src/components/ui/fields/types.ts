@@ -225,10 +225,11 @@ export type FieldDescriptor =
       /** Límites de fechas/números. `"today"` = hoy en hora de Colombia. */
       min?: string;
       max?: string | "today";
+      maxLength?: number;
     })
   /** Hora "HH:mm" elegida de una lista cada 15 min (`@/components/ui/timeOptions`). */
   | (FieldDescriptorBase & { type: "time"; name: string })
-  | (FieldDescriptorBase & { type: "textarea"; name: string; rows?: number })
+  | (FieldDescriptorBase & { type: "textarea"; name: string; rows?: number; maxLength?: number })
   | (FieldDescriptorBase & {
       type: "select";
       name: string;

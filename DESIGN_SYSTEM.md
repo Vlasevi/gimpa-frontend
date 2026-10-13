@@ -198,6 +198,28 @@ hover:shadow-primary/25` que esta guía recomendaba antes solo sobrevive en
 
 ---
 
+### 5.4 Iconos de acciones
+
+Usa **`lucide-react`**, la librería de iconos del proyecto. Mantén el mismo
+significado para cada acción:
+
+| Acción | Icono |
+| --- | --- |
+| Ver / consultar | `Eye` |
+| Editar / cambiar una asignación o un examen / diligenciar | `Pencil` |
+| Reabrir una actividad | `RotateCcw` |
+| Eliminar | `Trash2` |
+
+En botones con texto, el icono mide 16 px (`h-4 w-4`) y lleva
+`aria-hidden="true"`; el texto identifica la acción. En botones de solo icono,
+usa los tokens y etiquetas accesibles de §5b.
+
+**Valoración asignada (Admisiones):** «Editar asignación», «Cambiar examen»,
+«Ver», «Diligenciar» y «Reabrir» usan `outlineBtnClass`, con icono y texto,
+el mismo tamaño y separación. En móvil, las acciones van debajo de los datos.
+Este panel de actividades dentro del expediente tiene este patrón propio;
+las acciones de las tablas siguen §5b.
+
 ## 5b. Botones de acción en filas/tablas (solo ícono)
 
 Las acciones por fila (ver, editar, eliminar) son **solo ícono**, sin texto ni
@@ -374,9 +396,14 @@ mismo marco con las mismas piezas, sin copiarlas:
 - **Drawer de daisyUI:** `drawer lg:drawer-open` con un checkbox `drawer-toggle` cuyo
   id es `SIDEBAR_DRAWER_ID` (exportado desde `Sidebar.tsx`, no lo repitas a mano). El
   estado inicial sale de `useSidebarDrawerState()`: abierto en ≥1024 px, cerrado en
-  móvil.
-- **Contenido:** `Navbar` arriba y `<main className="flex-1 overflow-y-auto bg-base-200
-  p-6">`. El fondo `base-200` da profundidad a las cards `base-100`.
+  móvil. El marco usa `h-dvh overflow-hidden`: su altura sigue la ventana visible,
+  incluida la variación de las barras del navegador móvil.
+- **Contenido:** el `drawer-content` usa `h-dvh min-h-0 overflow-hidden`, con
+  `Navbar` arriba y `<main className="min-h-0 flex-1 overflow-y-auto
+  overscroll-y-contain bg-base-200 p-6">`. El scroll vive en `main`, que puede
+  encogerse dentro del marco aunque contenga un formulario largo. La cabecera
+  usa `shrink-0` y conserva sus 72 px. El fondo `base-200` da profundidad a las
+  cards `base-100`; el fondo exterior de `html` y `body` usa el mismo token.
 - **Sidebar:** fondo `bg-primary`.
   - En desktop siempre está montado y alterna entre riel de íconos (`w-14`) y ancho
     completo (`w-64`). En móvil se abre como overlay.
@@ -420,6 +447,32 @@ Patrón del `<h1>` de página:
   `text-base-content/70`.
 
 ---
+
+### 10.1 Actividades de valoración (Admisiones)
+
+La página compartida `admisiones/valoracion/ActividadPage.tsx` muestra el título
+de la actividad y sus datos con etiquetas: aspirante, grado solicitado, edad
+del aspirante, edad objetivo, asignado a y fecha programada. El encabezado omite
+los códigos, versiones y títulos técnicos de las plantillas. «Solo lectura» es
+una etiqueta breve junto al estado, sin un párrafo explicativo.
+
+La **edad objetivo** viene de `package.ages` en la API y corresponde al JSON de
+esa actividad: la entrevista y el examen pueden pertenecer a etapas distintas.
+Si el rango es `null` o todavía no está disponible, se omite ese dato.
+
+Los datos del expediente (`context_item`) usan `dataLabelClass` y
+`dataValueClass`, como Matrículas. Los grupos consecutivos forman una lista
+descriptiva con una columna en móvil y dos desde `sm`, con `min-w-0` y texto
+que puede envolver. Se conserva el orden y las preguntas quedan fuera de esa
+grilla.
+
+La guía de aplicación reúne el aviso del cuadernillo,
+`methodology.central_rule` y las referencias por edad en un solo bloque. Las
+referencias se despliegan con una transición suave. `InstructionNotice`
+presenta los nodos `notice` con icono `Info` de Lucide, título y texto; usa el
+título del JSON o «Indicaciones» si es `null`. Los instrumentos son acordeones
+con encabezado `h2`, y los títulos interiores siguen su profundidad. Los textos
+de referencia conservan su presentación propia.
 
 ## 11. Selects de filtro y listas buscables
 

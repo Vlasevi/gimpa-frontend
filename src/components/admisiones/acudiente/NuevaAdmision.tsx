@@ -28,7 +28,7 @@ function computeAge(iso: string): string {
 }
 
 interface Grade {
-  id: number;
+  id: string;
   name: string;
   description: string | null;
 }

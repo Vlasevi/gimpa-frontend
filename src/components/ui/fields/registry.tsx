@@ -103,6 +103,7 @@ function TextTypeField(props: SchemaFieldProps) {
           hint={props.hint ?? d.hint}
           min={d.min}
           max={d.max === "today" ? todayInBogota() : d.max}
+          maxLength={d.maxLength}
         />
       );
     default:
@@ -125,6 +126,7 @@ function TextAreaTypeField(props: SchemaFieldProps) {
       disabled={props.disabled}
       required={props.required}
       rows={d.rows}
+      maxLength={d.maxLength}
       hint={props.hint ?? d.hint}
     />
   );

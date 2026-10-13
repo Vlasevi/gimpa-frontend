@@ -25,7 +25,7 @@ export function ExamStageDialog({
   onDone,
   flash,
 }: {
-  id: number;
+  id: string;
   isOpen: boolean;
   /** Etapa del examen actual. */
   current: string;

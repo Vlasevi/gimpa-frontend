@@ -1,23 +1,11 @@
 /**
  * Autoguardado LOCAL de borrador (solo localStorage, nunca el servidor).
  *
- * MÉTODO ÚNICO de autoguardado de la plataforma — lo usan Admisiones
- * (`SolicitudWizard`, un borrador por sección) y Matrículas (`student/StepProfile`, un
- * borrador para toda la ficha del paso 3). No crear otro mecanismo.
- *
- * Decisión (2026-09-10): los formularios guardan en el servidor ÚNICAMENTE cuando el
- * usuario lo confirma ("Guardar sección" / "Enviar solicitud" en Admisiones,
- * "Guardar y continuar" del paso 3 en Matrículas). Lo que escribe mientras tanto vive solo en
- * este navegador, para no perderlo si recarga, cierra la pestaña o se queda sin red.
- * Antes Admisiones hacía un PATCH con debounce de ~3s y Matrículas un POST a
- * `save-student-data` a los 700ms; se eliminaron porque:
- * - "Guardado en el servidor" y "sección completa" significaban cosas distintas (el
- *   autoguardado subía datos, pero la tarjeta seguía "incompleta" hasta el botón).
- * - Generaba bugs propios: reintentos que no reintentaban, conflictos de versión de la
- *   pestaña contra sí misma (autoguardado en vuelo + botón), y PATCH disparados por
- *   el pre-llenado sin que el usuario escribiera nada.
- * Costo aceptado: lo no confirmado no viaja a otro dispositivo, y se pierde si se
- * borran los datos del navegador.
+ * Lo usan Admisiones (solicitud y valoración) y Matrículas (ficha del estudiante).
+ * Este hook solo recupera cambios del dispositivo. El formulario de solicitud envía
+ * cada sección al backend con debounce; examen y valoración requieren que el usuario
+ * pulse «Guardar instrumento» para enviar el borrador al servidor.
+ * Matrículas envía su ficha al pulsar «Guardar y continuar».
  *
  * AGNÓSTICO AL MOTOR DE FORMULARIOS a propósito: no importa `react-hook-form` ni sabe
  * que existe Admisiones.

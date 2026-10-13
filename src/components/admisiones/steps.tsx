@@ -87,8 +87,19 @@ const CHANGE_REASONS = [
   "Prefiero no responder.",
 ];
 
-const DIFFICULTY_AREAS = [
-  "Matemáticas", "Lectura", "Escritura", "Inglés", "Convivencia", "Atención", "Otra",
+// Opciones de ejemplo para QA: reemplazar cada lista por las opciones definitivas.
+const ACADEMIC_DIFFICULTIES = [
+  "Requiere refuerzo o acompañamiento académico.",
+  "Dificultades de atención o aprendizaje.",
+  "Dificultades en áreas específicas.",
+  "Bajo rendimiento académico.",
+];
+const DISCIPLINARY_DIFFICULTIES = [
+  "Ha recibido llamados de atención o medidas formativas.",
+  "Incumplimiento de deberes escolares.",
+  "Conflictos con docentes u otros miembros de la comunidad educativa.",
+  "Dificultades de convivencia con compañeros.",
+  "Incumplimiento de normas institucionales.",
 ];
 
 const RELATIONSHIPS = ["Madre", "Padre", "Abuelo/a", "Tío/a", "Tutor/a legal", "Otro"];
@@ -96,8 +107,7 @@ const RELATIONSHIPS = ["Madre", "Padre", "Abuelo/a", "Tío/a", "Tutor/a legal", 
 // Sufijos de los campos de una persona / su residencia (para el auto-llenado del acudiente).
 const PERSON_SUFFIXES = [
   "firstname1", "firstname2", "lastname1", "lastname2", "document_type",
-  "id_number", "email", "phone", "work_phone", "profession", "religion",
-  "company_name", "company_address",
+    "id_number", "email", "phone", "is_working", "profession", "religion",
 ];
 const RESIDENCE_SUFFIXES = [
   "address", "address_complement", "stratum", "country", "country_other",
@@ -114,7 +124,22 @@ export function ResidenceStep({ control, register, setValue }: StepProps) {
 }
 
 // -------------------------------------------------------- Historial académico
-export function AcademicHistoryStep({ control, register, setValue }: StepProps) {
+export function AcademicHistoryStep({ control, register, setValue, getValues }: StepProps) {
+  const hasDifficulties = useWatch({ control, name: "difficulties.hasDificulties" });
+
+  useEffect(() => {
+    if (hasDifficulties !== false) return;
+    for (const name of ["difficulties.academic", "difficulties.disciplinary"]) {
+      const selected = getValues(name);
+      if (Array.isArray(selected) && selected.length > 0) {
+        setValue(name, [], { shouldDirty: true });
+      }
+    }
+    if (getValues("difficulties.onset_context")) {
+      setValue("difficulties.onset_context", "" as never, { shouldDirty: true });
+    }
+  }, [hasDifficulties, getValues, setValue]);
+
   const schema: FieldDescriptor[] = [
     {
       type: "text",
@@ -171,25 +196,34 @@ export function AcademicHistoryStep({ control, register, setValue }: StepProps) 
       showWhen: { field: "repeated.hasRepeated", equals: true },
     },
 
-    // Dificultades → { hasDificulties, dificulties[], other }
+    // Dificultades → { hasDificulties, academic[], disciplinary[], onset_context }
     {
       type: "yesno",
       name: "difficulties.hasDificulties",
-      label: "¿Ha presentado dificultades académicas?",
+      label: "¿Ha presentado algún tipo de dificultad académico y/o disciplinaria?",
       mode: "boolean",
     },
     {
       type: "checkbox-group",
-      name: "difficulties.dificulties",
-      label: "¿En qué áreas?",
-      options: DIFFICULTY_AREAS,
+      name: "difficulties.academic",
+      label: "1. Académica",
+      options: ACADEMIC_DIFFICULTIES,
       showWhen: { field: "difficulties.hasDificulties", equals: true },
     },
     {
-      type: "text",
-      name: "difficulties.other",
-      id: "dif_other",
-      label: "Otra dificultad (opcional)",
+      type: "checkbox-group",
+      name: "difficulties.disciplinary",
+      label: "2. Disciplinaria",
+      options: DISCIPLINARY_DIFFICULTIES,
+      showWhen: { field: "difficulties.hasDificulties", equals: true },
+    },
+    {
+      type: "textarea",
+      name: "difficulties.onset_context",
+      label: "¿Desde cuándo se presentan las dificultades académicas y qué situaciones considera la familia que pueden estar relacionadas con ellas?",
+      rows: 5,
+      maxLength: 200,
+      hint: "Máximo 200 caracteres.",
       full: true,
       showWhen: { field: "difficulties.hasDificulties", equals: true },
     },
@@ -288,7 +322,7 @@ export function GuardiansStep({ control, register, setValue, getValues, residenc
   useEffect(() => {
     if (!srcPrefix) return;
     PERSON_SUFFIXES.forEach((s, i) => {
-      const val = srcValues[i] ?? "";
+        const val = srcValues[i] ?? (s === "is_working" ? null : "");
       if (getValues(`guardian_${s}`) !== val) {
         setValue(`guardian_${s}`, val, { shouldDirty: true });
       }
@@ -308,7 +342,7 @@ export function GuardiansStep({ control, register, setValue, getValues, residenc
   // Borra lo autollenado. Se llama al cambiar el tipo (acción del usuario), no en un
   // efecto, para que reanudar una solicitud guardada no pierda datos.
   const clearGuardian = () => {
-    PERSON_SUFFIXES.forEach((s) => setValue(`guardian_${s}`, "", { shouldDirty: true }));
+    PERSON_SUFFIXES.forEach((s) => setValue(`guardian_${s}`, s === "is_working" ? null : "", { shouldDirty: true }));
     RESIDENCE_SUFFIXES.forEach((s) =>
       setValue(`guardian_residence_${s}`, "", { shouldDirty: true }),
     );

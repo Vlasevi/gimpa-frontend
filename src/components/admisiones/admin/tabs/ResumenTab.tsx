@@ -7,6 +7,7 @@
 import {
   CheckCircle2,
   ClipboardCheck,
+  BookOpenCheck,
   FilePlus2,
   Send,
   ShieldCheck,
@@ -26,6 +27,7 @@ const ICONS: Record<AdmissionHistoryEvent["kind"], LucideIcon> = {
   resubmitted: Send,
   assigned: Users,
   activity: ClipboardCheck,
+  exam: BookOpenCheck,
 };
 
 export function ResumenTab({ application }: { application: AdmissionApplication }) {
@@ -36,7 +38,7 @@ export function ResumenTab({ application }: { application: AdmissionApplication 
     note: e.note,
     items: e.items,
     tone: e.tone,
-    icon: e.kind === "status" && e.status === "SOLICITUD_ENVIADA" ? Send : ICONS[e.kind],
+    icon: e.kind === "status" && e.status === "SOLICITUD_ENVIADA" ? Send : ICONS[e.kind] ?? ClipboardCheck,
   }));
   return <HistoryTimeline events={events} next={application.next_step ?? null} />;
 }

@@ -54,7 +54,7 @@ export default function AdmisionesAdmin() {
   // (solo `detailOpen` se apaga al cerrar) para que la animación de salida del modal
   // (components/ui/Modal.tsx) tenga tiempo de reproducirse — si se desmontara de
   // inmediato con la fila del expediente, el cierre se vería sin transición.
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
 
   const load = useCallback(async () => {
@@ -96,7 +96,7 @@ export default function AdmisionesAdmin() {
     return rows.filter(
       (r) =>
         r.applicant_name.toLowerCase().includes(term) ||
-        r.code.toLowerCase().includes(term),
+        r.id.toLowerCase().includes(term),
     );
   }, [rows, search]);
 
@@ -112,20 +112,20 @@ export default function AdmisionesAdmin() {
       {/* Filtros */}
       <div className="flex flex-wrap items-center gap-3">
         <FilterSelect
-          className="w-64"
+          className="w-full sm:w-64"
           ariaLabel="Filtrar por estado"
           value={statusFilter}
           onChange={setStatusFilter}
           options={STATUS_FILTERS}
         />
         <FilterSelect
-          className="w-40"
+          className="w-full sm:w-40"
           ariaLabel="Filtrar por año"
           value={yearFilter}
           onChange={setYearFilter}
           options={YEAR_FILTERS}
         />
-        <div className="relative min-w-56 flex-1">
+        <div className="relative min-w-0 w-full flex-1 sm:min-w-56">
           <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-[color:color-mix(in_oklab,var(--color-base-content)_55%,var(--color-base-100))]" />
           <input
             type="search"
@@ -180,8 +180,17 @@ export default function AdmisionesAdmin() {
       )}
 
       {!loading && !error && visible.length > 0 && (
-        <div className="overflow-hidden rounded-lg border border-base-300 bg-base-100 shadow-sm">
-          <div className="overflow-x-auto">
+        <div>
+          <div className="space-y-3 md:hidden">
+            {visible.map((row) => <div key={row.id} className={`rounded-lg border border-base-300 bg-base-100 p-4 shadow-sm ${row.is_deleted ? "opacity-60" : ""}`}>
+              <p className="font-medium text-base-content">{row.applicant_name}</p>
+              <p className="mt-1 text-sm text-base-content/70">{row.grade_name} · {row.academic_year}</p>
+              <div className="mt-3"><StatusBadge status={row.status} label={row.status_label} /></div>
+              {row.my_pending.length > 0 && <p className="mt-2 text-sm text-base-content/70">Mi pendiente: {row.my_pending.map((item) => item.label).join(", ")}</p>}
+              <button type="button" className="btn btn-outline btn-sm mt-3 w-full" onClick={() => { setSelectedId(row.id); setDetailOpen(true); }}>Ver expediente</button>
+            </div>)}
+          </div>
+          <div className="hidden overflow-x-auto rounded-lg border border-base-300 bg-base-100 shadow-sm md:block">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-base-300 bg-base-200 text-left">

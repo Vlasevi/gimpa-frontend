@@ -15,7 +15,6 @@ import {
   dataLabelClass,
   dataValueClass,
   itemTitleClass,
-  metaTextClass,
   quoteClass,
 } from "@/components/ui/textStyles";
 import { Toast } from "@/components/ui/Toast";
@@ -30,7 +29,7 @@ export function GuardianPaymentCard({
   id,
   onChanged,
 }: {
-  id: number;
+  id: string;
   onChanged: () => void;
 }) {
   const [payment, setPayment] = useState<PaymentInfo | null>(null);
@@ -158,10 +157,7 @@ export function GuardianPaymentCard({
           {/* Cuenta para consignar: solo mientras falta pagar */}
           {canReport && (
             <div>
-              <p className={metaTextClass}>
-                Consigna {formatCop(payment.amount)} en esta cuenta y adjunta el comprobante.
-              </p>
-              <dl className="mt-3 grid gap-4 rounded-lg bg-base-200 p-4 sm:grid-cols-2">
+              <dl className="grid gap-4 rounded-lg bg-base-200 p-4 sm:grid-cols-2">
                 <div>
                   <dt className={dataLabelClass}>Banco</dt>
                   <dd className={dataValueClass}>{account.bank}</dd>
@@ -180,7 +176,17 @@ export function GuardianPaymentCard({
                   <dt className={dataLabelClass}>Documento del titular</dt>
                   <dd className={dataValueClass}>{account.holder_id}</dd>
                 </div>
+                <div>
+                  <dt className={dataLabelClass}>Llave de Bre-B</dt>
+                  <dd className={dataValueClass}>{account.bre_b_key}</dd>
+                </div>
               </dl>
+                <div className="mt-4 flex flex-col items-center gap-2 rounded-lg border border-base-300 p-4 text-center">
+                  <img src="/QR_GIMPA.jpg" alt="Código QR de pago de GIMPA" className="h-auto w-full max-w-md" loading="lazy" />
+                  <a href="/QR_GIMPA.jpg" target="_blank" rel="noopener noreferrer" className="link link-primary text-sm">
+                    Ver QR en tamaño completo
+                  </a>
+                </div>
             </div>
           )}
 

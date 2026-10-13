@@ -49,7 +49,7 @@ const STAGE_TABS: { key: GuardianStage; label: string; lockedHint: string }[] = 
 const isFilled = (data: AdmissionApplication["data"], key: string) =>
   Boolean(data?.[key] && Object.keys(data[key]).length > 0);
 
-export default function DetalleAdmision({ id }: { id: number }) {
+export default function DetalleAdmision({ id }: { id: string }) {
   const { go, back } = useGuardianNav();
   const [application, setApplication] = useState<AdmissionApplication | null>(null);
   const [loading, setLoading] = useState(true);
@@ -286,8 +286,16 @@ export default function DetalleAdmision({ id }: { id: number }) {
               </div>
             ) : (
               <p className="mt-5 border-t border-base-300 pt-5 text-sm text-base-content/60">
-                Tu solicitud está en revisión del colegio, por eso el formulario ya no se puede
-                editar. Te avisaremos por correo cuando haya novedades.
+                Tu solicitud está en revisión por parte de la institución. Serás notificado mediante correo electrónico el paso a seguir. Cualquier inquietud en{" "}
+                <a
+                  href="https://www.gimpa.edu.co"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold text-primary underline underline-offset-2"
+                >
+                  www.gimpa.edu.co
+                </a>{" "}
+                puedes acceder a los canales de comunicación oficiales.
               </p>
             )}
           </div>

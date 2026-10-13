@@ -33,7 +33,7 @@ export interface HistoryEvent {
   /** Lo que se pidió corregir en una corrección (secciones y/o documentos). */
   items?: string[];
   tone: HistoryTone;
-  icon: LucideIcon;
+  icon?: LucideIcon;
 }
 
 // Mismo formato de fecha y hora que el resto de Matrículas (hora de Colombia).
@@ -73,7 +73,9 @@ export function HistoryTimeline({
 
       <ol className="p-5">
         {events.map((event, index) => {
-          const Icon = event.icon;
+          // El historial llega de la API; tolera eventos antiguos o tipos nuevos
+          // sin ícono para que un dato inesperado no tumbe todo el detalle.
+          const Icon = typeof event.icon === "function" || (typeof event.icon === "object" && event.icon !== null) ? event.icon : Clock;
           const isLastEvent = index === events.length - 1;
           return (
             <li key={`${event.title}-${event.at}-${index}`} className="relative flex gap-4 pb-6 last:pb-0">
@@ -85,7 +87,7 @@ export function HistoryTimeline({
                   }`}
                 />
               )}
-              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${TONE_CLASS[event.tone]}`}>
+              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${TONE_CLASS[event.tone] ?? TONE_CLASS.neutral}`}>
                 <Icon className="h-4 w-4" aria-hidden="true" />
               </span>
               <div className="min-w-0 flex-1 pt-1">

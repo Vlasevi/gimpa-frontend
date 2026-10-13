@@ -48,7 +48,7 @@ export function CorrectionDialog({
   onDone,
   flash,
 }: {
-  id: number;
+  id: string;
   kind: CorrectionKind;
   options: CorrectionOption[];
   isOpen: boolean;

@@ -59,7 +59,7 @@ export function ApplicationDetail({
   onClose,
   onChanged,
 }: {
-  id: number;
+  id: string;
   isOpen: boolean;
   onClose: () => void;
   onChanged: () => void;
@@ -111,7 +111,7 @@ export function ApplicationDetail({
     try {
       const [appRes, payRes, docRes, corrRes] = await Promise.all([
         apiFetch(API_ENDPOINTS.admissionsApplication(id)),
-        apiFetch(API_ENDPOINTS.admissionsPayment(id)),
+        perms.canManagePayments ? apiFetch(API_ENDPOINTS.admissionsPayment(id)) : Promise.resolve(null),
         apiFetch(API_ENDPOINTS.admissionsDocuments(id)),
         perms.canValidate ? apiFetch(API_ENDPOINTS.admissionsCorrection(id)) : Promise.resolve(null),
       ]);
@@ -124,7 +124,8 @@ export function ApplicationDetail({
         prevStatus.current = app.status;
         setApplication(app);
       }
-      if (payRes.ok) setPayment(await payRes.json());
+      if (payRes?.ok) setPayment(await payRes.json());
+      else setPayment(null);
       if (docRes.ok) setDocuments((await docRes.json()).documents ?? []);
       setCorrection(corrRes?.ok ? await corrRes.json() : null);
     } catch {
@@ -132,7 +133,7 @@ export function ApplicationDetail({
     } finally {
       setLoading(false);
     }
-  }, [id, perms.canValidate]);
+  }, [id, perms.canValidate, perms.canManagePayments]);
 
   // El expediente se mantiene montado a través de aperturas/cierres (ver
   // components/admisiones/AdmisionesAdmin.tsx, así la animación de salida del Modal tiene tiempo de
@@ -251,7 +252,7 @@ export function ApplicationDetail({
       <Modal
         isOpen={isOpen}
         onClose={onClose}
-        className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border-base-300 bg-base-100 p-0 gap-0 shadow-xl"
+        className="flex h-dvh max-h-dvh w-full max-w-4xl flex-col gap-0 overflow-hidden border-base-300 bg-base-100 p-0 shadow-xl sm:h-auto sm:max-h-[90vh] sm:rounded-lg"
       >
         {/* `flex min-h-0 flex-1 flex-col`: sin esto el contenedor de pestañas crece con
             su contenido, el cuerpo nunca activa su scroll y el modal corta lo que sobra
@@ -262,7 +263,7 @@ export function ApplicationDetail({
           className="flex min-h-0 flex-1 flex-col"
         >
           {/* Header */}
-          <div className="shrink-0 border-b border-base-300 px-6 py-5">
+          <div className="shrink-0 border-b border-base-300 px-4 py-4 sm:px-6 sm:py-5">
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
                 <h2 className={`leading-tight ${titleClass}`}>
@@ -305,7 +306,7 @@ export function ApplicationDetail({
           </div>
 
           {/* Cuerpo — único con scroll (ver DESIGN_SYSTEM §12) */}
-          <div className="flex-1 overflow-y-auto px-6 py-5">
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
             {loading ? (
               <div className="flex items-center justify-center gap-3 py-12 text-base-content/60">
                 <Loader2 className="h-5 w-5 animate-spin text-primary" />
@@ -328,10 +329,10 @@ export function ApplicationDetail({
                 </TabsContent>
 
                 <TabsContent value="solicitud">
-                  {application && <SolicitudTab data={application.data} />}
+                  {application && <SolicitudTab application={application} />}
                 </TabsContent>
 
-                <TabsContent value="pago">
+                {perms.canManagePayments && <TabsContent value="pago">
                   <PagoTab
                     id={id}
                     payment={payment}
@@ -340,7 +341,7 @@ export function ApplicationDetail({
                     pending={pending}
                     post={post}
                   />
-                </TabsContent>
+                </TabsContent>}
 
                 <TabsContent value="documentos">
                   <DocumentosTab
@@ -363,6 +364,7 @@ export function ApplicationDetail({
                       onChanged={() => {
                         load();
                         onChanged();
+                        setTab("resumen");
                       }}
                     />
                   )}
@@ -474,6 +476,7 @@ export function ApplicationDetail({
           setAskNextStep(false);
           load();
           onChanged();
+          setTab("resumen");
         }}
         flash={flash}
       />

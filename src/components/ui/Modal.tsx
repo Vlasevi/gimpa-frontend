@@ -22,6 +22,7 @@
  */
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { cn } from "@/lib/utils";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
@@ -42,6 +43,8 @@ export interface ModalProps {
   ariaLabel?: string;
   /** Id del texto que describe el modal (`aria-describedby`). */
   describedBy?: string;
+  /** Un diálogo abierto sobre otro modal; eleva tanto el fondo como el panel. */
+  layer?: "base" | "nested";
 }
 
 export function Modal({
@@ -53,6 +56,7 @@ export function Modal({
   labelledBy,
   ariaLabel,
   describedBy,
+  layer = "base",
 }: ModalProps) {
   const [isVisible, setIsVisible] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -112,11 +116,11 @@ export function Modal({
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && (layer === "nested" || !document.querySelector('[data-modal-layer="nested"]'))) onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, layer]);
 
   if (!isVisible) return null;
 
@@ -131,10 +135,10 @@ export function Modal({
     ? "animate-in fade-in duration-300 motion-reduce:animate-none"
     : "animate-out fade-out duration-300 fill-mode-forwards motion-reduce:animate-none";
 
-  return (
+  return createPortal(
     <>
       <div
-        className={`fixed inset-0 z-40 bg-black/20 backdrop-blur-sm ${backdropAnimation}`}
+        className={`fixed inset-0 ${layer === "nested" ? "z-[60] bg-black/30" : "z-40 bg-black/20"} backdrop-blur-sm ${backdropAnimation}`}
         onClick={closeOnBackdrop ? onClose : undefined}
         aria-hidden="true"
       />
@@ -142,7 +146,7 @@ export function Modal({
           panel o de la ventana) el translate deja el panel en medio píxel y Chrome dibuja
           todo el texto borroso. La posición por layout se ajusta al píxel. El contenedor
           no recibe clics (`pointer-events-none`) para que el backdrop siga cerrando. */}
-      <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center sm:p-4">
+      <div data-modal-layer={layer} className={`pointer-events-none fixed inset-0 ${layer === "nested" ? "z-[70]" : "z-50"} flex items-center justify-center sm:p-4`}>
         <div
           ref={dialogRef}
           role="dialog"
@@ -160,7 +164,8 @@ export function Modal({
           {children}
         </div>
       </div>
-    </>
+    </>,
+    document.body,
   );
 }
 

@@ -15,7 +15,7 @@ export default function Layout() {
     // alterna entre ancho completo/riel de íconos con el checkbox de abajo.
     // En mobile, sin ese modificador, el mecanismo nativo del drawer lo
     // esconde fuera de pantalla hasta que se abre como overlay.
-    <div className="drawer h-dvh overflow-hidden lg:drawer-open">
+    <div className="drawer h-dvh overflow-clip lg:drawer-open">
       <input
         id={SIDEBAR_DRAWER_ID}
         type="checkbox"

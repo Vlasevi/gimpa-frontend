@@ -20,6 +20,7 @@ import { titleClass } from "@/components/ui/textStyles";
 interface DocumentRow {
   doc_type: string;
   label: string;
+  required: boolean;
   status: string;
   status_label: string;
   url: string | null;
@@ -51,7 +52,7 @@ export function GuardianDocumentsCard({
   onChanged,
   correcting = false,
 }: {
-  id: number;
+  id: string;
   onChanged: () => void;
   /** Hay una corrección abierta: solo se vuelve a subir lo marcado ("Por corregir"). */
   correcting?: boolean;
@@ -185,7 +186,7 @@ export function GuardianDocumentsCard({
                 <div className="flex min-w-0 items-start gap-3">
                   <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${className}`} />
                   <div className="min-w-0">
-                    <p className="font-medium text-base-content">{doc.label}</p>
+                    <p className="font-medium text-base-content">{doc.label}{!doc.required && <span className="ml-2 text-xs font-normal text-base-content/60">Opcional</span>}</p>
                     <p className={`text-sm ${doc.status === "RECHAZADO" ? "font-medium text-warning" : "text-base-content/60"}`}>
                       {/* El motivo llega por correo; aquí solo se marca qué corregir. */}
                       {doc.status === "RECHAZADO" ? "Por corregir" : doc.status_label}

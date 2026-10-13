@@ -21,7 +21,7 @@ export function DecisionSection({
   onDecided,
   flash,
 }: {
-  id: number;
+  id: string;
   data: DecisionPanelData;
   onDecided: () => void;
   flash: FlashFn;

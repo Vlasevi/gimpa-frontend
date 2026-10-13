@@ -22,7 +22,7 @@ export default function AcudienteLayout() {
   const [drawerOpen, setDrawerOpen] = useSidebarDrawerState();
 
   return (
-    <div className="drawer h-dvh overflow-hidden lg:drawer-open">
+    <div className="drawer h-dvh overflow-clip lg:drawer-open">
       <input
         id={SIDEBAR_DRAWER_ID}
         type="checkbox"

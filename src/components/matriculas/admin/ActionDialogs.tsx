@@ -64,6 +64,7 @@ export function ActionDialog({
     <div className="relative z-[55]">
       <Modal
         isOpen={isOpen}
+        layer="nested"
         onClose={pending ? noop : onClose}
         closeOnBackdrop={false}
         labelledBy={titleId}

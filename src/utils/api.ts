@@ -95,13 +95,13 @@ export const API_ENDPOINTS = {
 
   // Admissions — expedientes (por id, como /api/enrollments/<id>/)
   admissionsApplications: "/api/admissions/",
-  admissionsApplication: (id: number) =>
+  admissionsApplication: (id: string) =>
     `/api/admissions/${id}/`,
-  admissionsApplicationSubmit: (id: number) =>
+  admissionsApplicationSubmit: (id: string) =>
     `/api/admissions/${id}/submit/`,
-  admissionsApplicationTransition: (id: number) =>
+  admissionsApplicationTransition: (id: string) =>
     `/api/admissions/${id}/transition/`,
-  admissionsApplicationRestore: (id: number) =>
+  admissionsApplicationRestore: (id: string) =>
     `/api/admissions/${id}/restore/`,
 
   // Geo (catálogo Colombia — dropdowns en cascada)
@@ -110,34 +110,35 @@ export const API_ENDPOINTS = {
 
   // Admissions — operación interna (fase 2)
   // Enviar el expediente a otro paso (pestaña "Avanzar" y diálogo tras validar)
-  admissionsAdvance: (id: number) => `/api/admissions/${id}/advance/`,
+  admissionsAdvance: (id: string) => `/api/admissions/${id}/advance/`,
   // Solicitar corrección de datos y/o documentos (el comentario va solo al correo)
-  admissionsCorrection: (id: number) => `/api/admissions/${id}/correction/`,
-  admissionsPayment: (id: number) =>
+  admissionsCorrection: (id: string) => `/api/admissions/${id}/correction/`,
+  admissionsPayment: (id: string) =>
     `/api/admissions/${id}/payment/`,
-  admissionsPaymentReport: (id: number) =>
+  admissionsPaymentReport: (id: string) =>
     `/api/admissions/${id}/payment/report/`,
-  admissionsPaymentReview: (id: number) =>
+  admissionsPaymentReview: (id: string) =>
     `/api/admissions/${id}/payment/review/`,
-  admissionsDocuments: (id: number) =>
+  admissionsDocuments: (id: string) =>
     `/api/admissions/${id}/documents/`,
-  admissionsDocumentReview: (id: number) =>
+  admissionsDocumentReview: (id: string) =>
     `/api/admissions/${id}/documents/review/`,
 
   // Admissions — valoración GIMPA AVANZA
   admissionsAssignableUsers: "/api/admissions/assignable-users/",
-  admissionsAppointments: (id: number) => `/api/admissions/${id}/appointments/`,
-  admissionsEvaluation: (id: number) => `/api/admissions/${id}/evaluation/`,
-  admissionsEvaluationReopen: (id: number) => `/api/admissions/${id}/evaluation/reopen/`,
-  admissionsActivity: (id: number, slug: string) => `/api/admissions/${id}/evaluation/${slug}/`,
-  admissionsActivityComplete: (id: number, slug: string) =>
+  admissionsAppointments: (id: string) => `/api/admissions/${id}/appointments/`,
+  admissionsEvaluation: (id: string) => `/api/admissions/${id}/evaluation/`,
+  admissionsEvaluationReopen: (id: string) => `/api/admissions/${id}/evaluation/reopen/`,
+  admissionsActivity: (id: string, slug: string) => `/api/admissions/${id}/evaluation/${slug}/`,
+  admissionsActivityComplete: (id: string, slug: string) =>
     `/api/admissions/${id}/evaluation/${slug}/complete/`,
-  admissionsExamAttachment: (id: number) => `/api/admissions/${id}/evaluation/examen/attachment/`,
-  admissionsExamKey: (id: number) => `/api/admissions/${id}/evaluation/examen/key/`,
-  admissionsExamStage: (id: number) => `/api/admissions/${id}/evaluation/examen/paquete/`,
-  admissionsMaterial: (id: number, key: string) =>
+  admissionsExamAttachment: (id: string) => `/api/admissions/${id}/evaluation/examen/attachment/`,
+  admissionsExamKey: (id: string) => `/api/admissions/${id}/evaluation/examen/key/`,
+  admissionsExamStage: (id: string) => `/api/admissions/${id}/evaluation/examen/paquete/`,
+  admissionsMaterial: (id: string, key: string) =>
     `/api/admissions/${id}/evaluation/material/${key}/`,
+  admissionsPsychStage: (id: string) => `/api/admissions/${id}/evaluation/psicologia/etapa/`,
 
   // Admissions — decisión de la rectora
-  admissionsDecision: (id: number) => `/api/admissions/${id}/decision/`,
+  admissionsDecision: (id: string) => `/api/admissions/${id}/decision/`,
 } as const;

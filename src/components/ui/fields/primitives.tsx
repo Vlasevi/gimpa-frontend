@@ -93,12 +93,14 @@ export function TextField({
   hint,
   min,
   max,
+  maxLength,
   autoComplete,
   inputMode,
 }: FieldBaseProps & {
   type?: "text" | "email" | "tel" | "number" | "date";
   min?: string;
   max?: string;
+  maxLength?: number;
   autoComplete?: string;
   inputMode?: "text" | "numeric" | "tel" | "email";
 }) {
@@ -119,6 +121,7 @@ export function TextField({
         required={required}
         min={min}
         max={max}
+        maxLength={maxLength}
         autoComplete={autoComplete}
         inputMode={inputMode ?? (type === "tel" ? "tel" : undefined)}
         {...describedBy(htmlId, error, hint)}
@@ -234,8 +237,9 @@ export function TextAreaField({
   disabled,
   required,
   rows = 3,
+  maxLength,
   hint,
-}: FieldBaseProps & { rows?: number }) {
+}: FieldBaseProps & { rows?: number; maxLength?: number }) {
   const htmlId = id ?? htmlIdFor(name);
   const error = useFieldError(name);
   return (
@@ -247,6 +251,7 @@ export function TextAreaField({
       <textarea
         id={htmlId}
         rows={rows}
+        maxLength={maxLength}
         className={`${textareaClass} ${error ? "textarea-error" : ""}`}
         placeholder={placeholder}
         disabled={disabled}

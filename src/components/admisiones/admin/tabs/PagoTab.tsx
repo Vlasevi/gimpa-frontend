@@ -39,7 +39,7 @@ export function PagoTab({
   pending,
   post,
 }: {
-  id: number;
+  id: string;
   payment: PaymentInfo | null;
   canManagePayments: boolean;
   busy: boolean;
@@ -80,11 +80,12 @@ export function PagoTab({
                   href={payment.receipt_url}
                   target="_blank"
                   rel="noreferrer"
-                  title="Ver"
+                  title="Ver comprobante"
                   aria-label="Ver el comprobante de pago"
-                  className={`${iconBtnClass} ${iconHover.primary}`}
+                  className={`${adminGhostBtnClass} inline-flex items-center gap-2`}
                 >
                   <Eye className={iconClass} aria-hidden="true" />
+                  <span>Ver comprobante</span>
                 </a>
               </>
             ) : payment?.has_receipt ? (

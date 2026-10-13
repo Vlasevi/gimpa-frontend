@@ -3,7 +3,7 @@
 /** Evento del historial (`history_service.events` del backend). */
 export interface AdmissionHistoryEvent {
   at: string;
-  kind: "created" | "consent" | "status" | "correction" | "resubmitted" | "assigned" | "activity";
+  kind: "created" | "consent" | "status" | "correction" | "resubmitted" | "assigned" | "activity" | "exam";
   status?: string;
   title: string;
   by: string | null;
@@ -30,8 +30,7 @@ export function fileRuleError(file: File, rule: FileRule | undefined): string | 
 
 /** Fila del listado — `ApplicationListSerializer`. */
 export interface AdmissionApplicationRow {
-  id: number;
-  code: string;
+  id: string;
   applicant_name: string;
   grade_name: string;
   academic_year: number;
@@ -64,8 +63,7 @@ export interface AdmissionApplicant {
 }
 
 export interface AdmissionApplication {
-  id: number;
-  code: string;
+  id: string;
   applicant: AdmissionApplicant;
   academic_year: number;
   grade_applied: number;
@@ -154,6 +152,7 @@ export interface BankAccount {
   account_number: string;
   holder: string;
   holder_id: string;
+  bre_b_key?: string;
 }
 
 export interface PaymentInfo {

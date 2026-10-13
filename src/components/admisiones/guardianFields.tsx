@@ -112,9 +112,7 @@ export function WorkFields({ prefix, control, register, setValue }: PersonWorkPr
   const k = (name: string) => `${prefix}${name}`;
   const schema: FieldDescriptor[] = [
     { type: "text", name: k("profession"), label: "Profesión / ocupación" },
-    { type: "tel", name: k("work_phone"), label: "Teléfono del trabajo" },
-    { type: "text", name: k("company_name"), label: "Empresa donde trabaja" },
-    { type: "text", name: k("company_address"), label: "Dirección de la empresa", full: true },
+    { type: "yesno", name: k("is_working"), label: "¿Se encuentra trabajando actualmente?", mode: "boolean" },
   ];
   return (
     <SchemaSection schema={schema} control={control} register={register} setValue={setValue} />
