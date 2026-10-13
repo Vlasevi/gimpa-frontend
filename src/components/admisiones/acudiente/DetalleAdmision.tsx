@@ -31,6 +31,7 @@ import { cardClass, titleClass } from "@/components/ui/textStyles";
 
 /** Secciones del formulario (espejo de `DATA_SECTIONS` del backend). */
 const SECTIONS: { key: string; label: string; hint: string }[] = [
+  { key: "applicant", label: "Datos del estudiante", hint: "Identidad, grado y año lectivo" },
   { key: "residence", label: "Residencia", hint: "Dirección y datos de vivienda" },
   { key: "academic_history", label: "Historial académico", hint: "Colegio anterior y grado cursado" },
   { key: "guardians", label: "Acudientes", hint: "Padre, madre y tutor responsable / acudiente" },
@@ -134,7 +135,7 @@ export default function DetalleAdmision({ id }: { id: string }) {
   const editable = isEditable(application.status);
   const correcting = application.status === "DEVUELTA_PARA_CORRECCION" && !!application.open_correction;
   const flaggedSections = new Set(application.open_correction?.sections ?? []);
-  const completed = SECTIONS.filter((s) => isFilled(application.data, s.key)).length;
+  const completed = SECTIONS.filter((s) => s.key === "applicant" || isFilled(application.data, s.key)).length;
   const reached = new Set(application.reached_stages);
 
   return (
@@ -248,7 +249,7 @@ export default function DetalleAdmision({ id }: { id: string }) {
 
             <ul className="divide-y divide-base-300">
               {SECTIONS.map((section) => {
-                const done = isFilled(application.data, section.key);
+                const done = section.key === "applicant" || isFilled(application.data, section.key);
                 const flagged = flaggedSections.has(section.key);
                 return (
                   <li key={section.key} className="flex items-center gap-3 py-3.5 first:pt-0 last:pb-0">

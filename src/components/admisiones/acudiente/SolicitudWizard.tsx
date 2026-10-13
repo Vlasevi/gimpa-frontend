@@ -15,6 +15,7 @@ import {
 import { apiFetch, API_ENDPOINTS } from "@/utils/api";
 import {
   isEditable,
+  type AdmissionApplicant,
   type AdmissionApplication,
   type AdmissionApplicationRow,
 } from "@/components/admisiones/admissionTypes";
@@ -26,6 +27,7 @@ import {
   HealthStep,
   type StepProps,
 } from "@/components/admisiones/steps";
+import { ApplicantStep } from "@/components/admisiones/acudiente/ApplicantStep";
 import { SubSection, type SubSectionStatus } from "@/components/ui/SubSection";
 import { Alert } from "@/components/ui/Alert";
 import { primaryBtnClass } from "@/components/ui/formStyles";
@@ -76,6 +78,32 @@ type Step = {
   /** Borrador local de la sección (solo localStorage). */
   draft: UseAutosaveDraftResult<SectionValues, DraftMeta>;
 };
+
+function applicantValues(application: AdmissionApplication): SectionValues {
+  const applicant = application.applicant;
+  return {
+    first_name1: applicant.first_name1,
+    first_name2: applicant.first_name2,
+    last_name1: applicant.last_name1,
+    last_name2: applicant.last_name2,
+    id_type: applicant.id_type,
+    id_number: applicant.id_number,
+    birth_date: applicant.birth_date ?? "",
+    sex: applicant.sex,
+    birth_city: applicant.birth_city,
+    birth_department: applicant.birth_department,
+    birth_country: applicant.birth_country,
+    nationality: applicant.nationality,
+    academic_year: String(application.academic_year),
+    grade_applied: String(application.grade_applied),
+    aspirant_type: application.aspirant_type,
+  };
+}
+
+function serverSection(application: AdmissionApplication | null, key: string): SectionValues {
+  if (!application) return {};
+  return key === "applicant" ? applicantValues(application) : (application.data?.[key] as SectionValues) ?? {};
+}
 
 /** Aviso mientras el autoguardado remoto todavía no confirma los cambios. Se deriva de
  * `formState.isDirty`, el mismo dato que deja la tarjeta en "incompleta". */
@@ -139,6 +167,7 @@ export default function SolicitudWizard({ id }: { id: string }) {
   // así el usuario puede editar una sección sin perder lo que escribió en otra — los 5
   // formularios viven aquí, en el padre, y no se recrean al abrir/cerrar una tarjeta.
   const residenceForm = useForm<SectionValues>({ defaultValues: {} });
+  const applicantForm = useForm<SectionValues>({ defaultValues: {} });
   const academicForm = useForm<SectionValues>({ defaultValues: {} });
   const guardiansForm = useForm<SectionValues>({ defaultValues: {} });
   const healthForm = useForm<SectionValues>({ defaultValues: {} });
@@ -150,10 +179,11 @@ export default function SolicitudWizard({ id }: { id: string }) {
    */
   const patchSection = async (key: string, values: SectionValues): Promise<PatchResult> => {
     try {
+      const payload = key === "applicant" ? { ...values, birth_date: values.birth_date || null } : values;
       const res = await apiFetch(API_ENDPOINTS.admissionsApplication(id), {
         method: "PATCH",
         body: JSON.stringify({
-          sections: { [key]: values },
+          sections: { [key]: payload },
           versions: { [key]: sectionVersionsRef.current[key] ?? 0 },
         }),
       });
@@ -202,6 +232,10 @@ export default function SolicitudWizard({ id }: { id: string }) {
     key: `admision:${id}:residence`,
     enabled: draftsEnabled,
   });
+  const applicantDraft = useAutosaveDraft<SectionValues, DraftMeta>({
+    key: `admision:${id}:applicant`,
+    enabled: draftsEnabled,
+  });
   const academicDraft = useAutosaveDraft<SectionValues, DraftMeta>({
     key: `admision:${id}:academic_history`,
     enabled: draftsEnabled,
@@ -215,9 +249,16 @@ export default function SolicitudWizard({ id }: { id: string }) {
     enabled: draftsEnabled,
   });
 
-  /** Las 4 secciones, en orden. `key` = sección de `data` en el backend. Las
-   * declaraciones ya no van aquí: se aceptan al crear la admisión (`ConsentCard`). */
+  /** Los datos básicos viven en `Applicant`; las otras secciones viven en `data`. */
   const STEPS: Step[] = [
+    {
+      key: "applicant",
+      title: "Datos del estudiante",
+      subtitle: "Identidad, grado y año lectivo.",
+      Component: ApplicantStep,
+      form: applicantForm,
+      draft: applicantDraft,
+    },
     {
       key: "residence",
       title: "Residencia",
@@ -274,7 +315,7 @@ export default function SolicitudWizard({ id }: { id: string }) {
         const restored: string[] = [];
         const toOpen: string[] = [];
         STEPS.forEach((s) => {
-          const server = (data.data?.[s.key] as SectionValues) ?? {};
+          const server = serverSection(data, s.key);
           s.form.reset(server);
           if (!editable) return; // el efecto de más abajo descarta los borradores
 
@@ -318,7 +359,7 @@ export default function SolicitudWizard({ id }: { id: string }) {
         // corregir; si no, la primera con un borrador recuperado o en conflicto; si no, la
         // primera sin diligenciar (o la primera de todas si ya están completas).
         const firstPending = STEPS.findIndex(
-          (s) => !data.data?.[s.key] || Object.keys(data.data[s.key]).length === 0,
+          (s) => Object.keys(serverSection(data, s.key)).length === 0,
         );
         const initialKey = STEPS[firstPending === -1 ? 0 : firstPending].key;
         const flaggedKey = STEPS.find((s) => data.open_correction?.sections.includes(s.key))?.key;
@@ -450,7 +491,7 @@ export default function SolicitudWizard({ id }: { id: string }) {
         setApplication(result.application);
         // Re-hidrata con lo confirmado por el servidor (limpia el estado "dirty").
         if (valuesMatchServer(s.form.getValues(), values)) {
-          s.form.reset((result.application.data?.[s.key] as SectionValues) ?? values);
+          s.form.reset(serverSection(result.application, s.key));
           s.draft.discard();
         } else {
           s.draft.push(s.form.getValues(), { baseVersion: sectionVersionsRef.current[s.key] ?? 0 });
@@ -523,7 +564,12 @@ export default function SolicitudWizard({ id }: { id: string }) {
   const resolveConflictUseServer = () => {
     if (!activeConflictStep || !activeConflictPayload) return;
     const key = activeConflictStep.key;
-    const serverValues = (activeConflictPayload.current?.[key] as SectionValues) ?? {};
+    const serverValues = key === "applicant"
+      ? { ...activeConflictPayload.current?.[key],
+          academic_year: String(activeConflictPayload.current?.[key]?.academic_year ?? ""),
+          grade_applied: String(activeConflictPayload.current?.[key]?.grade_applied ?? ""),
+          birth_date: activeConflictPayload.current?.[key]?.birth_date ?? "" }
+      : (activeConflictPayload.current?.[key] as SectionValues) ?? {};
     sectionVersionsRef.current = {
       ...sectionVersionsRef.current,
       ...activeConflictPayload.data_versions,
@@ -534,7 +580,17 @@ export default function SolicitudWizard({ id }: { id: string }) {
       prev
         ? {
             ...prev,
-            data: { ...prev.data, [key]: serverValues },
+            ...(key === "applicant" ? {
+              applicant: {
+                ...prev.applicant,
+                ...(serverValues as Partial<AdmissionApplicant>),
+                full_name: [serverValues.first_name1, serverValues.first_name2,
+                  serverValues.last_name1, serverValues.last_name2].filter(Boolean).join(" "),
+              },
+              academic_year: Number(serverValues.academic_year),
+              grade_applied: Number(serverValues.grade_applied),
+              aspirant_type: String(serverValues.aspirant_type),
+            } : { data: { ...prev.data, [key]: serverValues } }),
             data_versions: { ...prev.data_versions, ...activeConflictPayload.data_versions },
           }
         : prev,
@@ -551,7 +607,7 @@ export default function SolicitudWizard({ id }: { id: string }) {
     // No basta `isDirty`: el pre-llenado del acudiente no marca la sección como
     // modificada (ver el puente RHF → borrador), pero sí debe llegar al servidor.
     for (const s of STEPS) {
-      const server = (application?.data?.[s.key] as SectionValues) ?? {};
+      const server = serverSection(application, s.key);
       if (s.form.formState.isDirty || !valuesMatchServer(s.form.getValues(), server)) {
         const ok = await saveSection(s);
         if (!ok) {
@@ -604,8 +660,7 @@ export default function SolicitudWizard({ id }: { id: string }) {
     if (sectionErrors[s.key] || Object.keys(s.form.formState.errors).length > 0) {
       return "error";
     }
-    const saved =
-      !!application?.data?.[s.key] && Object.keys(application.data[s.key]).length > 0;
+    const saved = Object.keys(serverSection(application, s.key)).length > 0;
     if (saved && !s.form.formState.isDirty) return "complete";
     return "incomplete";
   };
