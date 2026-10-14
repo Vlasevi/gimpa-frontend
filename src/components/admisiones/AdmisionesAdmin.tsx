@@ -38,6 +38,27 @@ const YEAR_FILTERS = [
   { value: String(currentYear), label: String(currentYear) },
 ];
 
+function PendingList({ items }: { items: AdmissionApplicationRow["my_pending"] }) {
+  return (
+    <ul className="list-disc space-y-1 pl-5 text-sm text-base-content/70">
+      {items.map((item) => {
+        const date = item.scheduled_at ? new Date(item.scheduled_at) : null;
+        const when = date && !Number.isNaN(date.getTime())
+          ? date.toLocaleString("es-CO", {
+              timeZone: "America/Bogota",
+              day: "numeric",
+              month: "long",
+              hour: "numeric",
+              minute: "2-digit",
+              hour12: true,
+            })
+          : null;
+        return <li key={item.kind}>{item.label}{when && <> · <time dateTime={item.scheduled_at!}>{when}</time></>}</li>;
+      })}
+    </ul>
+  );
+}
+
 export default function AdmisionesAdmin() {
   const perms = usePermissions("admissions");
   // Quien puede borrar puede además ver las eliminadas (atenuadas) en el listado.
@@ -186,7 +207,7 @@ export default function AdmisionesAdmin() {
               <p className="font-medium text-base-content">{row.applicant_name}</p>
               <p className="mt-1 text-sm text-base-content/70">{row.grade_name} · {row.academic_year}</p>
               <div className="mt-3"><StatusBadge status={row.status} label={row.status_label} /></div>
-              {row.my_pending.length > 0 && <p className="mt-2 text-sm text-base-content/70">Mi pendiente: {row.my_pending.map((item) => item.label).join(", ")}</p>}
+              {row.my_pending.length > 0 && <div className="mt-3"><p className="mb-1 text-sm font-medium">Mi pendiente</p><PendingList items={row.my_pending} /></div>}
               <button type="button" className="btn btn-outline btn-sm mt-3 w-full" onClick={() => { setSelectedId(row.id); setDetailOpen(true); }}>Ver expediente</button>
             </div>)}
           </div>
@@ -231,15 +252,7 @@ export default function AdmisionesAdmin() {
                     </td>
                     {showPending && (
                       <td className="px-5 py-3 text-base-content/70">
-                        {row.my_pending.length === 0
-                          ? "—"
-                          : row.my_pending
-                              .map((p) =>
-                                p.scheduled_at
-                                  ? `${p.label} · ${new Date(p.scheduled_at).toLocaleDateString("es-CO", { day: "numeric", month: "short" })}`
-                                  : p.label,
-                              )
-                              .join(", ")}
+                        {row.my_pending.length === 0 ? "—" : <PendingList items={row.my_pending} />}
                       </td>
                     )}
                     <td className="px-5 py-3 text-right">

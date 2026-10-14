@@ -125,7 +125,31 @@ export function ResidenceStep({ control, register, setValue }: StepProps) {
 
 // -------------------------------------------------------- Historial académico
 export function AcademicHistoryStep({ control, register, setValue, getValues }: StepProps) {
+  const [noSelected, setNoSelected] = useState(false);
+  const previousSchool = useWatch({ control, name: "previous_school" });
+  const firstIngreso = previousSchool === "N/A" && getValues("last_grade_completed") === "N/A";
+  const hasHistoryAnswer = firstIngreso || noSelected || (typeof previousSchool === "string" && previousSchool.trim() !== "");
   const hasDifficulties = useWatch({ control, name: "difficulties.hasDificulties" });
+
+  // Se infiere de los valores existentes: la pregunta no añade una clave al JSON.
+  const chooseFirstIngreso = (isFirst: boolean) => {
+    setNoSelected(!isFirst);
+    if (isFirst === firstIngreso) return;
+    const text = isFirst ? "N/A" : "";
+    for (const name of [
+      "previous_school", "last_grade_completed", "last_grade_other", "last_year",
+      "change_reason", "change_reason_other",
+    ]) {
+      setValue(name, text, { shouldDirty: true });
+    }
+    setValue("repeated", isFirst
+      ? { hasRepeated: "N/A", grade: "N/A", reason: "N/A" }
+      : { hasRepeated: null, grade: "", reason: "" }, { shouldDirty: true });
+    setValue("difficulties", isFirst
+      ? { hasDificulties: "N/A", academic: "N/A", disciplinary: "N/A", onset_context: "N/A" }
+      : { hasDificulties: null, academic: [], disciplinary: [], onset_context: "" },
+      { shouldDirty: true });
+  };
 
   useEffect(() => {
     if (hasDifficulties !== false) return;
@@ -231,7 +255,29 @@ export function AcademicHistoryStep({ control, register, setValue, getValues }: 
 
   return (
     <FieldGrid>
-      <SchemaSection schema={schema} control={control} register={register} setValue={setValue} />
+      <fieldset className="sm:col-span-2">
+        <legend className={labelClass}>¿Es primer ingreso?</legend>
+        <div className="flex flex-wrap gap-2">
+          {([{ value: true, label: "Sí" }, { value: false, label: "No" }] as const).map((choice) => (
+            <button
+              key={choice.label}
+              type="button"
+              onClick={() => chooseFirstIngreso(choice.value)}
+              aria-pressed={hasHistoryAnswer && firstIngreso === choice.value}
+              className={`btn min-w-24 ${hasHistoryAnswer && firstIngreso === choice.value ? "btn-primary" : "btn-outline btn-primary"}`}
+            >
+              {choice.label}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      {firstIngreso ? (
+        <p className="sm:col-span-2 rounded-lg border border-base-300 bg-base-200 p-4 text-sm text-base-content/70">
+          Primer ingreso: los campos de historial académico quedan en N/A y no requieren diligenciamiento.
+        </p>
+      ) : (
+        <SchemaSection schema={schema} control={control} register={register} setValue={setValue} />
+      )}
     </FieldGrid>
   );
 }

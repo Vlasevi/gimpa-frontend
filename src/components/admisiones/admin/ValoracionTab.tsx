@@ -507,6 +507,19 @@ export function ValoracionTab({
     load();
   }, [load]);
 
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const channel = new BroadcastChannel(`admision-valoracion:${id}`);
+    channel.onmessage = (event) => {
+      if (event.data?.type !== "activity-completed") return;
+      load();
+      onChanged();
+      flash("success", "Actividad completada.");
+      window.focus();
+    };
+    return () => channel.close();
+  }, [id, load, onChanged, flash]);
+
   const reopen = async (kind: ActivityKind) => {
     try {
       const res = await apiFetch(API_ENDPOINTS.admissionsEvaluationReopen(id), {

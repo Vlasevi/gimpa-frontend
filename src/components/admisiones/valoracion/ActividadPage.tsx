@@ -409,6 +409,7 @@ export default function ActividadPage() {
   const [changingExam, setChangingExam] = useState(false);
   const [changingPsych, setChangingPsych] = useState(false);
   const [pendingInstruments, setPendingInstruments] = useState<Set<string>>(new Set());
+  const [completedInTab, setCompletedInTab] = useState(false);
   const { toast, flash } = useToast();
 
   const load = useCallback(async () => {
@@ -460,6 +461,13 @@ export default function ActividadPage() {
       if (res.ok) {
         setDetail(data as ActivityDetail);
         flash("success", "Actividad completada.");
+        if (typeof BroadcastChannel !== "undefined") {
+          const channel = new BroadcastChannel(`admision-valoracion:${appId}`);
+          channel.postMessage({ type: "activity-completed", activity: actividad });
+          channel.close();
+        }
+        window.close();
+        setCompletedInTab(true);
         return true;
       }
       flash("error", typeof data?.detail === "string" ? data.detail : "No pudimos completar la actividad.");
@@ -488,6 +496,13 @@ export default function ActividadPage() {
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6">
       <Toast toast={toast} />
+
+      {completedInTab && (
+        <div role="status" className="rounded-lg border border-success/30 bg-success/10 p-4 text-sm">
+          Actividad completada. Si el navegador no cerró esta pestaña, vuelve a la pestaña del expediente en Valoración o{" "}
+          <a href="/admisiones" className="font-medium text-primary underline">abre Admisiones</a>.
+        </div>
+      )}
 
       <ActivityHeader detail={detail} onChangeExam={() => setChangingExam(true)} onChangePsych={() => setChangingPsych(true)} />
       <ApplicationGuidance detail={detail} />
