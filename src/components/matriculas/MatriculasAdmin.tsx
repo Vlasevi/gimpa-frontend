@@ -215,7 +215,10 @@ export const MatriculasAdmin = () => {
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || "Error al aprobar matrícula");
+        const detail = Array.isArray(errorData.detail)
+          ? errorData.detail[0]
+          : errorData.detail;
+        throw new Error(errorData.error || detail || "Error al aprobar matrícula");
       }
 
       await fetchData(); // Refresh data

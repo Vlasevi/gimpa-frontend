@@ -157,6 +157,11 @@ export const API_ENDPOINTS = {
     `/api/enrollments/${id}/generate-pdfs/`,
   enrollmentGenerateUnsigned: (id: number) =>
     `/api/enrollments/${id}/generate-unsigned/`,
+  enrollmentSignatures: (id: number) => `/api/enrollments/${id}/signatures/`,
+  enrollmentSignaturesReview: (id: number) =>
+    `/api/enrollments/${id}/signatures/review/`,
+  enrollmentSignaturesSync: (id: number) =>
+    `/api/enrollments/${id}/signatures/sync/`,
   requestOtp: "/api/enrollments/request-otp/",
   validateOtp: "/api/enrollments/validate-otp/",
   enrollmentListExcel: "/api/enrollments/list/",

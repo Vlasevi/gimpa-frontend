@@ -1,6 +1,9 @@
 // components/matriculas/steps/Step6Confirmation.tsx
 import { useState } from "react";
 import { apiUrl, API_ENDPOINTS, buildHeaders } from "@/utils/api";
+import { ToastMessage } from "@/components/ui/ToastMessage";
+import { useToastMessage } from "@/hooks/useToastMessage";
+import { normalizeStudentData } from "@/utils/studentData";
 
 export const Step6Confirmation = ({
   back,
@@ -9,6 +12,7 @@ export const Step6Confirmation = ({
   enrollmentInfo,
 }: any) => {
   const [sending, setSending] = useState(false);
+  const { toast, showToast } = useToastMessage(8000);
   const [success, setSuccess] = useState(false);
   const [hasDiagnosis, setHasDiagnosis] = useState(false);
 
@@ -239,8 +243,9 @@ export const Step6Confirmation = ({
 
         if (!docsResponse.ok) {
           const error = await docsResponse.json();
-          alert(
-            `Error al subir documentos: ${error.error || "Error desconocido"}`,
+          showToast(
+            error.error || "Error al subir documentos. Intenta de nuevo.",
+            "error",
           );
           setSending(false);
           return;
@@ -258,7 +263,7 @@ export const Step6Confirmation = ({
         {
           method: "PATCH",
           headers: buildHeaders(),
-          body: JSON.stringify({ student_data: studentData }),
+          body: JSON.stringify({ student_data: normalizeStudentData(studentData) }),
           credentials: "include",
         },
       );
@@ -274,7 +279,8 @@ export const Step6Confirmation = ({
         setSuccess(true);
       } else {
         const error = await response.json();
-        alert(`Error: ${error.error || "No se pudo enviar la matrícula"}`);
+        const detail = Array.isArray(error.error) ? error.error[0] : error.error;
+        showToast(detail || "No se pudo enviar la matrícula", "error");
       }
     } catch (error) {
       console.error("Error:", error);
@@ -342,6 +348,7 @@ export const Step6Confirmation = ({
 
   return (
     <div className="space-y-6">
+      <ToastMessage toast={toast} />
       <h2 className="text-2xl font-bold text-primary text-center">
         Resumen de Matrícula
       </h2>
@@ -392,7 +399,7 @@ export const Step6Confirmation = ({
       </div>
 
       <div className="flex justify-between mt-8">
-        <button className="btn btn-ghost" onClick={back} disabled={sending}>
+        <button className="btn btn-outline btn-primary" onClick={back} disabled={sending}>
           Volver
         </button>
         <button

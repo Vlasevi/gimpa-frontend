@@ -391,7 +391,7 @@ export const Step5Documents = ({
                             [doc.key]: false,
                           })
                         }
-                        className="btn btn-xs btn-ghost mt-2"
+                        className="btn btn-xs btn-outline btn-primary mt-2"
                       >
                         Cancelar
                       </button>
@@ -407,7 +407,7 @@ export const Step5Documents = ({
       {/* Botones de navegación */}
       <div className="flex justify-between mt-8">
         <button
-          className="btn btn-ghost"
+          className="btn btn-outline btn-primary"
           onClick={back}
           disabled={isSubmitting}
         >

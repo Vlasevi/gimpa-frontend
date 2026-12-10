@@ -713,7 +713,7 @@ export const Step4Documents = ({
 
       {/* Navigation */}
       <div className="flex justify-between mt-4">
-        <button className="btn btn-ghost" onClick={back}>
+        <button className="btn btn-outline btn-primary" onClick={back}>
           Atrás
         </button>
         <button className="btn btn-primary" onClick={next} disabled={!isSigned}>
