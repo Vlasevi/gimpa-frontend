@@ -870,6 +870,8 @@ export const Step3StudentData = ({
           .filter(Boolean)
           .join(" "),
         guardian_id_number: data.father_id_number,
+        guardian_id_department: data.father_id_department,
+        guardian_id_city: data.father_id_city,
         guardian_email: data.father_email,
         guardian_phone: data.father_phone,
         guardian_country: data.father_country,
@@ -912,6 +914,8 @@ export const Step3StudentData = ({
           .filter(Boolean)
           .join(" "),
         guardian_id_number: data.mother_id_number,
+        guardian_id_department: data.mother_id_department,
+        guardian_id_city: data.mother_id_city,
         guardian_email: data.mother_email,
         guardian_phone: data.mother_phone,
         guardian_country: data.mother_country,
@@ -977,6 +981,8 @@ export const Step3StudentData = ({
     data.father_firstname1,
     data.father_firstname2,
     data.father_id_number,
+    data.father_id_department,
+    data.father_id_city,
     data.father_email,
     data.father_phone,
     data.father_country,
@@ -997,6 +1003,8 @@ export const Step3StudentData = ({
     data.mother_firstname1,
     data.mother_firstname2,
     data.mother_id_number,
+    data.mother_id_department,
+    data.mother_id_city,
     data.mother_email,
     data.mother_phone,
     data.mother_country,
@@ -1323,6 +1331,47 @@ export const Step3StudentData = ({
       setMotherCity(data.mother_city);
     }
   }, [data.mother_city]);
+
+  // Lugar de expedición del documento (se imprime en el contrato)
+  const renderIdPlace = (
+    prefix: "father" | "mother" | "guardian",
+    required: boolean,
+    disabled = false,
+  ) => {
+    const department = data[`${prefix}_id_department`];
+    const city = data[`${prefix}_id_city`];
+    return (
+      <>
+        <ComboBox
+          value={department}
+          setValue={(value) => update({ [`${prefix}_id_department`]: value })}
+          options={COLOMBIA_DEPARTMENTS}
+          label="Departamento de Expedición"
+          disabled={disabled}
+          required={required}
+        />
+        {department === "Atlántico" ? (
+          <ComboBox
+            value={city}
+            setValue={(value) => update({ [`${prefix}_id_city`]: value })}
+            options={ATLANTICO_CITIES}
+            label="Ciudad de Expedición"
+            disabled={disabled}
+            required={required}
+          />
+        ) : (
+          <FormInput
+            label="Ciudad de Expedición"
+            name={`${prefix}_id_city`}
+            value={city}
+            onChange={handleChange}
+            disabled={disabled}
+            required={required}
+          />
+        )}
+      </>
+    );
+  };
 
   return (
     <form onSubmit={handleSubmit} noValidate={true}>
@@ -2029,6 +2078,7 @@ export const Step3StudentData = ({
               inputMode="numeric"
               required={data.father_lives_with_student}
             />
+            {renderIdPlace("father", data.father_lives_with_student)}
 
             <FormInput
               label="Celular"
@@ -2329,6 +2379,7 @@ export const Step3StudentData = ({
               inputMode="numeric"
               required={data.mother_lives_with_student}
             />
+            {renderIdPlace("mother", data.mother_lives_with_student)}
 
             <FormInput
               label="Celular"
@@ -2673,6 +2724,12 @@ export const Step3StudentData = ({
                     data.guardian_type === "Madre"
                   }
                 />
+                {renderIdPlace(
+                  "guardian",
+                  data.guardian_type === "Otro",
+                  data.guardian_type === "Padre" ||
+                    data.guardian_type === "Madre",
+                )}
               </>
             )}
 
