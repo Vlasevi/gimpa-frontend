@@ -204,7 +204,7 @@ export const Step1Verification = ({
           {/* Resend OTP button - separated */}
           <button
             type="button"
-            className="btn btn-ghost btn-sm w-full"
+            className="btn btn-outline btn-primary btn-sm w-full"
             onClick={handleRequestToken}
             disabled={loading}
           >

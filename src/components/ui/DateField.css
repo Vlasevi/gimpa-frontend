@@ -1,0 +1,35 @@
+/* Ajustes de react-datepicker al tema de GIMPA (color primario de DaisyUI). */
+.gimpa-datepicker-popper {
+  z-index: 60;
+}
+.react-datepicker {
+  font-family: inherit;
+  border-color: #e5e7eb;
+  border-radius: 0.5rem;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12);
+}
+.react-datepicker__header {
+  background: #f3f4f8;
+  border-bottom-color: #e5e7eb;
+}
+.react-datepicker__day--selected,
+.react-datepicker__day--keyboard-selected {
+  background-color: var(--color-primary, #3b4aa0);
+  color: #fff;
+}
+.react-datepicker__day--selected:hover {
+  background-color: var(--color-primary, #3b4aa0);
+}
+.react-datepicker__day--today {
+  font-weight: 700;
+}
+.react-datepicker__month-select,
+.react-datepicker__year-select {
+  padding: 0.15rem 0.25rem;
+  border: 1px solid #d1d5db;
+  border-radius: 0.375rem;
+  background: #fff;
+}
+.react-datepicker-wrapper {
+  width: 100%;
+}

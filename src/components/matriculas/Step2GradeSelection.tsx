@@ -109,7 +109,7 @@ export const Step2GradeSelection = ({
 
       {/* Botones navegación */}
       <div className="flex justify-between mt-8">
-        <button className="btn btn-ghost" onClick={back}>
+        <button className="btn btn-outline btn-primary" onClick={back}>
           Atrás
         </button>
         <button className="btn btn-primary" onClick={next}>

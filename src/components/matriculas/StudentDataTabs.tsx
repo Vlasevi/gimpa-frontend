@@ -20,6 +20,7 @@ import { apiUrl, API_ENDPOINTS, buildHeaders } from "@/utils/api";
 import { classifyDocument } from "@/utils/documentSensitivity";
 import type { DocumentPermissions } from "@/components/Login/loginLogic";
 import { useEffect, useState } from "react";
+import { EsignReviewPanel, type EsignStatus } from "@/components/esign";
 
 interface StudentDataTabsProps {
   studentData: Record<string, any>;
@@ -37,7 +38,7 @@ const tabs = [
   { name: "Médica", value: "medica", icon: Heart },
   { name: "Padre", value: "padre", icon: User },
   { name: "Madre", value: "madre", icon: User },
-  { name: "Acudiente", value: "acudiente", icon: Users },
+  { name: "Responsable Económico", value: "acudiente", icon: Users },
   { name: "Documentos", value: "documentos", icon: FileText },
 ];
 
@@ -86,6 +87,9 @@ export const StudentDataTabs = ({
   const [currentDocuments, setCurrentDocuments] = useState<Record<string, any>>(
     documentsMetadata || {},
   );
+  const [esignStatus, setEsignStatus] = useState<EsignStatus | null>(null);
+  const [esignLoading, setEsignLoading] = useState(false);
+  const [esignError, setEsignError] = useState<string | null>(null);
 
   useEffect(() => {
     setCurrentDocuments(documentsMetadata || {});
@@ -124,6 +128,7 @@ export const StudentDataTabs = ({
     mother_id: "Cédula de la Madre",
     guardian_id: "Cédula del Acudiente",
     // PDFs firmados (institución)
+    firma_certificado_auditoria: "Certificado de firma electrónica",
     contrato_signed: "Contrato de Matrícula",
     pagare_signed: "Pagaré",
     hoja_matricula_signed: "Hoja de Matrícula",
@@ -199,6 +204,39 @@ export const StudentDataTabs = ({
       setDownloadingDoc(null);
     }
   };
+
+  // Revisión de la firma electrónica: solo quien aprueba. El backend sincroniza con el
+  // proveedor y, si todos firmaron, archiva los PDF firmados para que aparezcan abajo.
+  const verifyEsign = async () => {
+    if (!enrollmentId || !canManageDocuments) return;
+    setEsignLoading(true);
+    setEsignError(null);
+    try {
+      const response = await fetch(
+        apiUrl(API_ENDPOINTS.enrollmentSignaturesReview(enrollmentId)),
+        { method: "POST", credentials: "include", headers: buildHeaders() },
+      );
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        // 403/404: el usuario no revisa firmas o la matrícula no tiene firma; sin ruido.
+        if (response.status >= 500 || response.status === 409 || response.status === 502) {
+          setEsignError(body?.message || "No se pudo verificar la firma.");
+        }
+        return;
+      }
+      setEsignStatus(body as EsignStatus);
+      if (body?.signature_status === "archived") await refreshDocuments();
+    } catch {
+      setEsignError("No se pudo verificar la firma. Intenta de nuevo.");
+    } finally {
+      setEsignLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    verifyEsign();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enrollmentId, canManageDocuments]);
 
   const refreshDocuments = async () => {
     if (!enrollmentId) return;
@@ -681,6 +719,16 @@ export const StudentDataTabs = ({
 
         {/* Tab: Documentos */}
         <TabsContent value="documentos" className="mt-0">
+          {esignStatus?.signature_status && (
+            <div className="p-4 bg-base-100 rounded-lg mb-4">
+              <EsignReviewPanel
+                status={esignStatus}
+                loading={esignLoading}
+                error={esignError}
+                onVerify={verifyEsign}
+              />
+            </div>
+          )}
           {Object.keys(currentDocuments).length > 0 ? (
             <div className="p-4 bg-base-100 rounded-lg space-y-6">
               {/* Categorizar documentos */}
@@ -766,7 +814,8 @@ export const StudentDataTabs = ({
                   if (
                     docKey === "contrato_signed" ||
                     docKey === "pagare_signed" ||
-                    docKey === "hoja_matricula_signed"
+                    docKey === "hoja_matricula_signed" ||
+                    docKey === "firma_certificado_auditoria"
                   )
                     return "institucion";
 

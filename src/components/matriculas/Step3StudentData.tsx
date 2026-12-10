@@ -1,5 +1,9 @@
 import { useEffect, useState, useRef } from "react";
-import { Alert } from "@/components/ui/Alert";
+import { DateField } from "@/components/ui/DateField";
+import { ToastMessage } from "@/components/ui/ToastMessage";
+import { useToastMessage } from "@/hooks/useToastMessage";
+import { PHOTO_ACCEPT, PHOTO_MAX_MB, validatePhoto } from "@/utils/photoValidation";
+import { normalizeStudentData } from "@/utils/studentData";
 import { API_ENDPOINTS, apiFetch } from "@/utils/api";
 
 // --- CONSTANTES (Listas para desplegables) ---
@@ -279,18 +283,31 @@ const FormInput = ({
         {props.required && <span className="text-error ml-1">*</span>}
       </span>
     </label>
-    <input
-      name={name}
-      type={type}
-      placeholder={placeholder || label}
-      className={`input input-bordered w-full focus:input-primary transition-all ${
-        disabled ? "bg-gray-100 text-gray-500" : ""
-      }`}
-      value={value || ""}
-      onChange={onChange}
-      disabled={disabled}
-      {...props}
-    />
+    {type === "date" ? (
+      <DateField
+        name={name}
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+        required={props.required}
+        className={`input input-bordered w-full focus:input-primary transition-all ${
+          disabled ? "bg-gray-100 text-gray-500" : ""
+        }`}
+      />
+    ) : (
+      <input
+        name={name}
+        type={type}
+        placeholder={placeholder || label}
+        className={`input input-bordered w-full focus:input-primary transition-all ${
+          disabled ? "bg-gray-100 text-gray-500" : ""
+        }`}
+        value={value || ""}
+        onChange={onChange}
+        disabled={disabled}
+        {...props}
+      />
+    )}
   </div>
 );
 
@@ -341,6 +358,8 @@ const PhotoUploadField = ({
   updateUploadedFiles,
   label,
   preloadedUrl,
+  required,
+  onError,
 }: {
   dataKey: string;
   data: any;
@@ -349,6 +368,8 @@ const PhotoUploadField = ({
   updateUploadedFiles: Function;
   label: string;
   preloadedUrl?: string;
+  required?: boolean;
+  onError?: (message: string) => void;
 }) => {
   const [preview, setPreview] = useState<string | null>(null);
   const [useExisting, setUseExisting] = useState(!!preloadedUrl);
@@ -410,9 +431,16 @@ const PhotoUploadField = ({
     setPreview(null);
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selectedFile = e.target.files?.[0];
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const selectedFile = input.files?.[0];
     if (selectedFile) {
+      const problem = await validatePhoto(selectedFile);
+      if (problem) {
+        input.value = "";
+        onError?.(problem);
+        return;
+      }
       // Store the File object separately (not in formData JSON)
       updateUploadedFiles({
         [dataKey]: selectedFile,
@@ -429,7 +457,10 @@ const PhotoUploadField = ({
   return (
     <div className="form-control w-full bg-gray-50 p-4 rounded-lg border border-gray-200 shadow-sm col-span-1">
       <label className="label pt-0">
-        <span className="label-text font-medium text-gray-600">{label}</span>
+        <span className="label-text font-medium text-gray-600">
+          {label}
+          {required && <span className="text-error ml-1">*</span>}
+        </span>
       </label>
       <div className="flex items-center gap-4">
         <div className="avatar relative group shrink-0">
@@ -461,10 +492,13 @@ const PhotoUploadField = ({
           <span className="btn btn-sm btn-outline btn-primary gap-2">
             {preview ? "Cambiar" : "Subir Foto"}
           </span>
+          <span className="text-xs text-gray-500 mt-1 max-w-[11rem]">
+            Formatos admitidos: JPG, JPEG o PNG. Tamaño máximo: {PHOTO_MAX_MB} MB.
+          </span>
           <input
             type="file"
             className="hidden"
-            accept="image/*"
+            accept={PHOTO_ACCEPT}
             onChange={handleFileChange}
           />
         </label>
@@ -655,9 +689,6 @@ export const Step3StudentData = ({
   enrollmentId,
   preloadedDocuments,
 }: any) => {
-  // Estado para el modal legal
-  const [showLegalModal, setShowLegalModal] = useState(false);
-
   // Estado para colapsar secciones
   const [openSections, setOpenSections] = useState({
     estudiante: true,
@@ -788,7 +819,7 @@ export const Step3StudentData = ({
           API_ENDPOINTS.enrollmentSaveStudentData(enrollmentId),
           {
             method: "POST",
-            body: JSON.stringify({ student_data: data }),
+            body: JSON.stringify({ student_data: normalizeStudentData(data) }),
           },
         );
         if (res.ok) {
@@ -1077,12 +1108,26 @@ export const Step3StudentData = ({
       ? `enrollment_step3_${enrollmentId}`
       : null;
 
+  const { toast, showToast } = useToastMessage();
+
+  const hasStudentPhoto =
+    uploadedFiles?.student_photo instanceof File ||
+    (Boolean(preloadedDocuments?.student_photo?.preview_base64) &&
+      !data.student_photo_manually_removed);
+
   const handleSubmit = async (e?: React.FormEvent) => {
     console.log("🚀 handleSubmit ejecutado");
 
     if (e) {
       e.preventDefault();
       console.log("✋ preventDefault llamado");
+    }
+
+    // La foto del estudiante es obligatoria (no es un input nativo, se valida aparte)
+    if (!hasStudentPhoto) {
+      setOpenSections((prev) => ({ ...prev, estudiante: true }));
+      showToast("La foto del estudiante es obligatoria.", "error");
+      return;
     }
 
     // Obtener todos los inputs, selects y textareas del formulario
@@ -1210,21 +1255,11 @@ export const Step3StudentData = ({
       if (storageKey) {
         localStorage.setItem(storageKey, JSON.stringify(data));
       }
-      // Mostrar modal legal antes de avanzar
-      setShowLegalModal(true);
+      next();
     } catch (error) {
       console.error("Error al avanzar:", error);
-      setShowLegalModal(true);
+      next();
     }
-  };
-
-  const handleAcceptLegal = () => {
-    setShowLegalModal(false);
-    next();
-  };
-
-  const handleDeclineLegal = () => {
-    setShowLegalModal(false);
   };
 
   // --- ESTADOS PARA SELECTS DEPENDIENTES ---
@@ -1291,6 +1326,7 @@ export const Step3StudentData = ({
 
   return (
     <form onSubmit={handleSubmit} noValidate={true}>
+      <ToastMessage toast={toast} />
       <div className="space-y-6 animate-fade-in max-w-5xl mx-auto pb-10">
         {/* 1. Datos del Estudiante */}
         <SectionCard
@@ -1303,6 +1339,8 @@ export const Step3StudentData = ({
             <div className="row-span-2 mt-3">
               <PhotoUploadField
                 dataKey="student_photo"
+                required
+                onError={(message: string) => showToast(message, "error")}
                 data={data}
                 update={update}
                 uploadedFiles={uploadedFiles}
@@ -1366,7 +1404,6 @@ export const Step3StudentData = ({
               value={data.student_firstname2}
               onChange={handleChange}
               pattern="[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+"
-              required={true}
             />
 
             {/* Sexo */}
@@ -1933,6 +1970,7 @@ export const Step3StudentData = ({
             <div className="row-span-2 mt-3">
               <PhotoUploadField
                 dataKey="father_photo"
+                onError={(message: string) => showToast(message, "error")}
                 data={data}
                 update={update}
                 uploadedFiles={uploadedFiles}
@@ -1972,7 +2010,6 @@ export const Step3StudentData = ({
               value={data.father_firstname2}
               onChange={handleChange}
               pattern="[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+"
-              required={data.father_lives_with_student}
             />
 
             <FormSelect
@@ -2233,6 +2270,7 @@ export const Step3StudentData = ({
             <div className="row-span-2 mt-3">
               <PhotoUploadField
                 dataKey="mother_photo"
+                onError={(message: string) => showToast(message, "error")}
                 data={data}
                 update={update}
                 uploadedFiles={uploadedFiles}
@@ -2272,7 +2310,6 @@ export const Step3StudentData = ({
               value={data.mother_firstname2}
               onChange={handleChange}
               pattern="[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+"
-              required={data.mother_lives_with_student}
             />
 
             <FormSelect
@@ -2524,7 +2561,7 @@ export const Step3StudentData = ({
 
         {/* 7. Acudiente */}
         <SectionCard
-          title="7. Acudiente / Adulto Responsable"
+          title="7. Responsable Económico"
           isOpen={openSections.acudiente}
           onToggle={() => toggleSection("acudiente")}
         >
@@ -2605,7 +2642,6 @@ export const Step3StudentData = ({
                   value={data.guardian_firstname2}
                   onChange={handleChange}
                   pattern="[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+"
-                  required={data.guardian_type === "Otro"}
                   disabled={
                     data.guardian_type === "Padre" ||
                     data.guardian_type === "Madre"
@@ -3025,95 +3061,6 @@ export const Step3StudentData = ({
             Siguiente
           </button>
         </div>
-
-        {/* Modal de Advertencia Legal */}
-        <Alert
-          isOpen={showLegalModal}
-          onClose={handleDeclineLegal}
-          onAccept={handleAcceptLegal}
-          title="Autorización y Consentimiento – Oficialización de Matrícula"
-          variant="warning"
-          acceptText="ACEPTO"
-          cancelText="Cancelar"
-          acceptButtonClassName="bg-primary hover:bg-primary/80 text-white"
-          requireScrollToBottom={true}
-        >
-          <p className="text-justify">
-            Al hacer clic en el botón <strong>"ACEPTO"</strong>, yo{" "}
-            <strong>
-              {data.guardian_full_name ||
-                [
-                  data.guardian_firstname1,
-                  data.guardian_firstname2,
-                  data.guardian_lastname1,
-                  data.guardian_lastname2,
-                ]
-                  .filter(Boolean)
-                  .join(" ") ||
-                "[NOMBRE COMPLETO]"}
-            </strong>
-            , identificado(a) con{" "}
-            <strong>{data.guardian_document_type || "[TIPO]"}</strong> No.{" "}
-            <strong>{data.guardian_id_number || "[NÚMERO]"}</strong>, quien
-            realiza el proceso de matrícula del(la) estudiante{" "}
-            <strong>
-              {[
-                data.student_firstname1,
-                data.student_firstname2,
-                data.student_lastname1,
-                data.student_lastname2,
-              ]
-                .filter(Boolean)
-                .join(" ") || "[NOMBRE DEL ESTUDIANTE]"}
-            </strong>{" "}
-            (<strong>{data.student_id_type || "[TI/RC/CC]"}</strong> No.{" "}
-            <strong>{data.student_id_number || "[NÚMERO]"}</strong>), declaro
-            que actúo como padre/madre/acudiente y/o responsable y que cuento
-            con autorización suficiente para adelantar este trámite y
-            cargar/anexar en la plataforma los documentos requeridos, incluidos
-            los de otros responsables vinculados al proceso (padre, madre,
-            acudiente, responsable financiero u otros), asumiendo la
-            responsabilidad por la veracidad de la información y por contar con
-            las autorizaciones que correspondan cuando aplique.
-          </p>
-          <p className="text-justify">
-            Asimismo,{" "}
-            <strong>
-              AUTORIZO Y OTORGO CONSENTIMIENTO PREVIO, EXPRESO E INFORMADO
-            </strong>{" "}
-            a Gimnasio El Paraíso para utilizar firma electrónica por aceptación
-            (clic "ACEPTO") y, cuando aplique, validación biométrica (huella),
-            exclusivamente para la identificación, aceptación y oficialización
-            de los documentos del proceso de matrícula (formulario/acta de
-            matrícula, contrato de prestación del servicio educativo, anexos,
-            autorizaciones institucionales y soportes administrativos
-            asociados).
-          </p>
-          <p className="text-justify">
-            Entiendo que este consentimiento se otorga conforme a la normativa
-            colombiana aplicable, incluyendo la Ley 527 de 1999, el Decreto 2364
-            de 2012 y la Ley 1581 de 2012. He sido informado(a) de mis derechos
-            como titular de datos personales (conocer, actualizar, rectificar,
-            solicitar prueba de la autorización y revocar el consentimiento
-            cuando proceda).
-          </p>
-          <p className="text-justify">
-            Huella/biometría: reconozco que corresponde a un dato sensible. Su
-            autorización es opcional y la institución dispondrá de un mecanismo
-            alterno no biométrico, por lo que la matrícula no se condiciona
-            exclusivamente al suministro de huella. Si la autorizo, será solo
-            para la finalidad indicada y bajo medidas de seguridad.
-          </p>
-          <p className="text-justify">
-            Autorizo que la institución conserve y custodie evidencias de
-            trazabilidad del proceso de aceptación (por ejemplo: fecha y hora,
-            usuario/correo, registros de plataforma y demás soportes técnicos)
-            para respaldo administrativo y legal. Cuando el(la) estudiante sea
-            menor de edad, el tratamiento de datos se realizará respetando el
-            interés superior y los derechos prevalentes de los niños, niñas y
-            adolescentes.
-          </p>
-        </Alert>
       </div>
     </form>
   );

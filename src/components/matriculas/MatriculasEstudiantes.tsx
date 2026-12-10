@@ -3,9 +3,12 @@ import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Step1Verification } from "./Step1Verification";
 import { Step2GradeSelection } from "./Step2GradeSelection";
 import { Step3StudentData } from "./Step3StudentData";
+import { CONSENT_VERSION, PrivacyConsentStep } from "@/components/consent";
+import { normalizeStudentData } from "@/utils/studentData";
 const Step4Documents = lazy(() =>
   import("./Step4Documents").then((m) => ({ default: m.Step4Documents })),
 );
+import { Step4Esign } from "./Step4Esign";
 import { Step5Documents } from "./Step5Documents";
 import { Step6Confirmation } from "./Step6Confirmation";
 import { EnrollmentBlockedMessage } from "./EnrollmentBlockedMessage";
@@ -43,6 +46,9 @@ export interface EnrollmentResponse {
   };
 }
 
+// Firma electrónica (DocuSeal). Apagada por defecto: se mantiene el flujo de firma por imagen.
+const ESIGN_ENABLED = import.meta.env.VITE_FEATURE_ESIGN === "true";
+
 export const MatriculasEstudiantes = () => {
   const [currentStep, setCurrentStep] = useState(1);
   const [enrollmentInfo, setEnrollmentInfo] =
@@ -66,6 +72,15 @@ export const MatriculasEstudiantes = () => {
   const [generatingPdfs, setGeneratingPdfs] = useState(false);
   const lastGeneratedHashRef = useRef<string | null>(null);
   const { user } = useAuth();
+
+  // Consentimiento obligatorio entre el paso 2 y el 3.
+  const [showConsent, setShowConsent] = useState(false);
+  // La aceptación vale para ESTA matrícula: cada año (cada matrícula) se vuelve a pedir.
+  const consentAccepted =
+    formData?.privacy_consent_version === CONSENT_VERSION &&
+    Boolean(formData?.privacy_consent_accepted_at) &&
+    formData?.privacy_consent_enrollment_id ===
+      enrollmentInfo?.actual_enrollment?.id;
 
   const nextStep = () => setCurrentStep((prev) => prev + 1);
   const prevStep = () => setCurrentStep((prev) => prev - 1);
@@ -100,7 +115,7 @@ export const MatriculasEstudiantes = () => {
         API_ENDPOINTS.enrollmentGenerateUnsigned(enrollmentId),
         {
           method: "POST",
-          body: JSON.stringify({ student_data: formData }),
+          body: JSON.stringify({ student_data: normalizeStudentData(formData) }),
         },
       );
       if (!res.ok) throw new Error("Error generando PDFs");
@@ -149,6 +164,30 @@ export const MatriculasEstudiantes = () => {
   const canEnroll = enrollmentInfo?.eligibility?.can_enroll ?? true;
   const eligibilityMessage = enrollmentInfo?.eligibility?.message ?? "";
   const enrollmentStatus = enrollmentInfo?.actual_enrollment?.status;
+
+  const legacyStep4 = (
+      <Suspense
+        fallback={
+          <div className="flex items-center justify-center h-48">
+            <span className="loading loading-spinner loading-lg text-primary" />
+          </div>
+        }
+      >
+        <Step4Documents
+          next={nextStep}
+          back={prevStep}
+          data={formData}
+          update={updateFormData}
+          uploadedFiles={uploadedFiles}
+          updateUploadedFiles={updateUploadedFiles}
+          enrollmentInfo={enrollmentInfo}
+          preloadedDocuments={documents}
+          unsignedPdfs={unsignedPdfs}
+          signedPdfs={signedPdfs}
+          setSignedPdfs={setSignedPdfs}
+        />
+      </Suspense>
+  );
 
   return (
     <div className="container mx-auto p-6">
@@ -232,11 +271,27 @@ export const MatriculasEstudiantes = () => {
                   )}
 
                   {currentStep === 2 && enrollmentInfo && (
-                    <Step2GradeSelection
-                      next={nextStep}
-                      back={prevStep}
-                      enrollmentInfo={enrollmentInfo}
-                    />
+                    showConsent ? (
+                      <PrivacyConsentStep
+                        onBack={() => setShowConsent(false)}
+                        onAccept={() => {
+                          updateFormData({
+                            privacy_consent_version: CONSENT_VERSION,
+                            privacy_consent_enrollment_id:
+                              enrollmentInfo?.actual_enrollment?.id ?? null,
+                            privacy_consent_accepted_at: new Date().toISOString(),
+                          });
+                          setShowConsent(false);
+                          nextStep();
+                        }}
+                      />
+                    ) : (
+                      <Step2GradeSelection
+                        next={consentAccepted ? nextStep : () => setShowConsent(true)}
+                        back={prevStep}
+                        enrollmentInfo={enrollmentInfo}
+                      />
+                    )
                   )}
 
                   {currentStep === 3 && enrollmentInfo && (
@@ -256,27 +311,17 @@ export const MatriculasEstudiantes = () => {
                   )}
 
                   {currentStep === 4 && enrollmentInfo && (
-                    <Suspense
-                      fallback={
-                        <div className="flex items-center justify-center h-48">
-                          <span className="loading loading-spinner loading-lg text-primary" />
-                        </div>
-                      }
-                    >
-                      <Step4Documents
+                    ESIGN_ENABLED && enrollmentInfo.actual_enrollment?.id ? (
+                      <Step4Esign
+                        enrollmentId={enrollmentInfo.actual_enrollment.id}
                         next={nextStep}
                         back={prevStep}
-                        data={formData}
-                        update={updateFormData}
-                        uploadedFiles={uploadedFiles}
-                        updateUploadedFiles={updateUploadedFiles}
-                        enrollmentInfo={enrollmentInfo}
-                        preloadedDocuments={documents}
                         unsignedPdfs={unsignedPdfs}
-                        signedPdfs={signedPdfs}
-                        setSignedPdfs={setSignedPdfs}
+                        fallback={legacyStep4}
                       />
-                    </Suspense>
+                    ) : (
+                      legacyStep4
+                    )
                   )}
 
                   {currentStep === 5 && enrollmentInfo && (
