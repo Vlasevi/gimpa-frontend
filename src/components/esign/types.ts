@@ -21,6 +21,8 @@ export interface EsignSignerStatus {
 export interface EsignStatus {
   enabled: boolean;
   is_signed?: boolean;
+  /** Los datos o la foto cambiaron después de pedir la firma: hay que firmar de nuevo. */
+  stale?: boolean;
   /** requested | partially_signed | signed | archived | unknown | failed | ... */
   signature_status: string | null;
   /** El usuario puede avanzar aunque falten firmas (la aprobación las exige). */

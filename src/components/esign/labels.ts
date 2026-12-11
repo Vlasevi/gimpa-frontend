@@ -18,6 +18,7 @@ export interface EsignLabels {
   signedTitle: string;
   signedBody: string;
   retryNotice: string;
+  staleNotice: string;
   pendingReview: string;
 }
 
@@ -46,6 +47,8 @@ export const DEFAULT_ESIGN_LABELS: EsignLabels = {
     "Todos los firmantes completaron las firmas. Continúa con los siguientes pasos de la matrícula.",
   retryNotice:
     "La solicitud anterior no se completó (rechazada o vencida). Puedes solicitar la firma de nuevo.",
+  staleNotice:
+    "Los datos o la foto del estudiante cambiaron después de la firma anterior. Revisa los documentos y firma de nuevo.",
   pendingReview:
     "No pudimos confirmar la solicitud de firma. No la repitas: comunícate con la institución.",
 };

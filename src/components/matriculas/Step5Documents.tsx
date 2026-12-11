@@ -148,8 +148,16 @@ export const Step5Documents = ({
           { key: "registro_civil", label: "Registro Civil" },
           { key: "registro_vacunacion", label: "Registro de vacunación" },
           { key: "cert_eps", label: "Certificado vinculación EPS" },
-          { key: "cert_medico", label: "Certificado médico" },
-          { key: "cert_vista", label: "Certificado Vista" },
+          {
+            key: "cert_medico",
+            label: "Certificado médico",
+            is_renewable: true,
+          },
+          {
+            key: "cert_vista",
+            label: "Certificado Vista",
+            is_renewable: true,
+          },
           { key: "cert_auditivo", label: "Certificado Auditivo" },
         ];
       } else {
@@ -160,8 +168,16 @@ export const Step5Documents = ({
             label: "Registro civil y/o tarjeta de identidad",
           },
           { key: "cert_eps", label: "Certificado vinculación EPS" },
-          { key: "cert_medico", label: "Certificado médico" },
-          { key: "cert_vista", label: "Certificado Vista" },
+          {
+            key: "cert_medico",
+            label: "Certificado médico",
+            is_renewable: true,
+          },
+          {
+            key: "cert_vista",
+            label: "Certificado Vista",
+            is_renewable: true,
+          },
           { key: "paz_salvo", label: "Paz y salvo (colegio anterior)" },
           {
             key: "convivencia",
@@ -185,8 +201,16 @@ export const Step5Documents = ({
           { key: "registro_civil", label: "Registro Civil" },
           { key: "registro_vacunacion", label: "Registro de vacunación" },
           { key: "cert_eps", label: "Certificado vinculación EPS" },
-          { key: "cert_medico", label: "Certificado médico" },
-          { key: "cert_vista", label: "Certificado Vista" },
+          {
+            key: "cert_medico",
+            label: "Certificado médico",
+            is_renewable: true,
+          },
+          {
+            key: "cert_vista",
+            label: "Certificado Vista",
+            is_renewable: true,
+          },
           { key: "cert_auditivo", label: "Certificado Auditivo" },
         ];
       } else {
@@ -197,8 +221,16 @@ export const Step5Documents = ({
             label: "Registro civil y/o tarjeta de identidad",
           },
           { key: "cert_eps", label: "Certificado vinculación EPS" },
-          { key: "cert_medico", label: "Certificado médico" },
-          { key: "cert_vista", label: "Certificado Vista" },
+          {
+            key: "cert_medico",
+            label: "Certificado médico",
+            is_renewable: true,
+          },
+          {
+            key: "cert_vista",
+            label: "Certificado Vista",
+            is_renewable: true,
+          },
         ];
       }
     }
@@ -261,6 +293,7 @@ export const Step5Documents = ({
       docs.push({
         key: "work_certificate",
         label: workCertLabel,
+        is_renewable: true,
       });
     }
 
@@ -268,6 +301,11 @@ export const Step5Documents = ({
   };
 
   const requiredDocuments = getRequiredDocuments();
+  // En una renovación estos documentos se piden de nuevo cada año (is_renewable): no se
+  // muestra el del año anterior, el campo queda listo para subirlo.
+  const renewableDocuments = isFirstEnrollment
+    ? []
+    : requiredDocuments.filter((doc) => doc.is_renewable);
 
   return (
     <div className="space-y-6">
@@ -298,6 +336,16 @@ export const Step5Documents = ({
             Grado: {gradeName} (
             {isPreescolar ? "Preescolar" : "Primaria/Bachillerato"})
           </div>
+          {renewableDocuments.length > 0 && (
+            <div className="text-sm mt-2">
+              <p>Debes actualizar estos documentos para renovar la matrícula:</p>
+              <ul className="list-disc pl-5 mt-1">
+                {renewableDocuments.map((doc) => (
+                  <li key={doc.key}>{doc.label}</li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       </div>
 
@@ -340,8 +388,11 @@ export const Step5Documents = ({
               <div className="card-body p-4">
                 <h4 className="font-semibold text-sm mb-2">{doc.label}</h4>
 
-                {/* Mostrar documento existente (solo lectura) */}
-                {preloadedDocuments?.[doc.key] && !replacingDocs[doc.key] ? (
+                {/* Mostrar documento existente (solo lectura). Un renovable arrastrado del año
+                    anterior no se muestra: se sube de nuevo. */}
+                {preloadedDocuments?.[doc.key] &&
+                !(doc.is_renewable && preloadedDocuments[doc.key].carried_over) &&
+                !replacingDocs[doc.key] ? (
                   <div className="space-y-2">
                     <div className="flex items-center gap-2 p-2 bg-success/10 rounded">
                       <span className="text-success text-xs">

@@ -37,10 +37,13 @@ export const EsignReviewPanel = ({
   title = "Firma electrónica",
 }: EsignReviewPanelProps) => {
   if (!status || !status.enabled || !status.signature_status) return null;
-  const summary = SUMMARY[status.signature_status] ?? {
+  const stale = Boolean(status.stale);
+  const summary = stale
+    ? { text: "Desactualizada", badge: "badge-error" }
+    : (SUMMARY[status.signature_status] ?? {
     text: status.signature_status,
     badge: "badge-ghost",
-  };
+  });
 
   return (
     <div>
@@ -52,6 +55,12 @@ export const EsignReviewPanel = ({
       </h3>
 
       {error && <div className="alert alert-error text-sm mb-3">{error}</div>}
+      {stale && (
+        <div className="alert alert-warning text-sm mb-3">
+          Los datos o la foto del estudiante cambiaron después de la firma. No se puede aprobar
+          hasta que los padres firmen de nuevo.
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {(status.signers ?? []).map((signer, i) => {
@@ -74,7 +83,7 @@ export const EsignReviewPanel = ({
         })}
       </div>
 
-      {onVerify && status.signature_status !== "archived" && (
+      {onVerify && !stale && status.signature_status !== "archived" && (
         <button
           type="button"
           className="btn btn-sm btn-outline mt-3"
@@ -85,7 +94,7 @@ export const EsignReviewPanel = ({
           Verificar firmas
         </button>
       )}
-      {status.signature_status === "archived" && (
+      {status.signature_status === "archived" && !stale && (
         <p className="text-xs text-gray-500 mt-2">
           Los documentos firmados y el certificado de auditoría están en «Documentos Institución».
         </p>

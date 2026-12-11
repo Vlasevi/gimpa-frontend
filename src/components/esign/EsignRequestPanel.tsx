@@ -49,6 +49,7 @@ export const EsignRequestPanel = ({
   const labels = { ...DEFAULT_ESIGN_LABELS, ...labelOverrides };
   const [openKey, setOpenKey] = useState<string | null>(null);
 
+  const stale = Boolean(status?.stale);
   const requested = Boolean(status?.can_continue);
   const unconfirmed = status?.signature_status === "unknown";
   const completed =
@@ -58,7 +59,7 @@ export const EsignRequestPanel = ({
   const allReady = documents.length > 0 && documents.every((d) => d.pdf);
   const openDoc = documents.find((d) => d.key === openKey);
   const statusOf = (key: string) =>
-    status?.documents.find((d) => d.event_type === key)?.status;
+    stale ? undefined : status?.documents.find((d) => d.event_type === key)?.status;
 
   return (
     <div className="space-y-6">
@@ -114,6 +115,7 @@ export const EsignRequestPanel = ({
       </div>
 
       {error && <div className="alert alert-error text-sm">{error}</div>}
+      {stale && <div className="alert alert-warning text-sm">{labels.staleNotice}</div>}
       {unconfirmed && (
         <div className="alert alert-warning text-sm">{labels.pendingReview}</div>
       )}
