@@ -4,6 +4,7 @@ import { apiUrl, API_ENDPOINTS, buildHeaders } from "@/utils/api";
 import { ToastMessage } from "@/components/ui/ToastMessage";
 import { useToastMessage } from "@/hooks/useToastMessage";
 import { normalizeStudentData } from "@/utils/studentData";
+import { isPhotoUploaded } from "./photoSync";
 
 export const Step6Confirmation = ({
   back,
@@ -181,13 +182,23 @@ export const Step6Confirmation = ({
       const formData = new FormData();
 
       // Fotos de perfil (Step3) - desde uploadedFiles
-      if (uploadedFiles?.student_photo instanceof File) {
+      // Las fotos ya subidas al pasar del paso 3 al 4 no se suben otra vez: cambiaría la foto firmada.
+      if (
+        uploadedFiles?.student_photo instanceof File &&
+        !isPhotoUploaded(uploadedFiles.student_photo)
+      ) {
         formData.append("student_photo", uploadedFiles.student_photo);
       }
-      if (uploadedFiles?.father_photo instanceof File) {
+      if (
+        uploadedFiles?.father_photo instanceof File &&
+        !isPhotoUploaded(uploadedFiles.father_photo)
+      ) {
         formData.append("father_photo", uploadedFiles.father_photo);
       }
-      if (uploadedFiles?.mother_photo instanceof File) {
+      if (
+        uploadedFiles?.mother_photo instanceof File &&
+        !isPhotoUploaded(uploadedFiles.mother_photo)
+      ) {
         formData.append("mother_photo", uploadedFiles.mother_photo);
       }
 

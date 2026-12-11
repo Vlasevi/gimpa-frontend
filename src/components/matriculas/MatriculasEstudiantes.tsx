@@ -5,6 +5,9 @@ import { Step2GradeSelection } from "./Step2GradeSelection";
 import { Step3StudentData } from "./Step3StudentData";
 import { CONSENT_VERSION, PrivacyConsentStep } from "@/components/consent";
 import { normalizeStudentData } from "@/utils/studentData";
+import { ToastMessage } from "@/components/ui/ToastMessage";
+import { useToastMessage } from "@/hooks/useToastMessage";
+import { uploadPendingPhotos } from "./photoSync";
 const Step4Documents = lazy(() =>
   import("./Step4Documents").then((m) => ({ default: m.Step4Documents })),
 );
@@ -50,6 +53,7 @@ export interface EnrollmentResponse {
 const ESIGN_ENABLED = import.meta.env.VITE_FEATURE_ESIGN === "true";
 
 export const MatriculasEstudiantes = () => {
+  const { toast, showToast } = useToastMessage(8000);
   const [currentStep, setCurrentStep] = useState(1);
   const [enrollmentInfo, setEnrollmentInfo] =
     useState<EnrollmentResponse | null>(null);
@@ -99,6 +103,16 @@ export const MatriculasEstudiantes = () => {
   const handleStep3Next = async () => {
     const enrollmentId = enrollmentInfo?.actual_enrollment?.id;
     if (!enrollmentId) return;
+
+    // Las fotos del paso 3 se suben ahora: la hoja de matrícula lleva la foto del estudiante y
+    // se genera al pedir la firma en el paso 4.
+    setGeneratingPdfs(true);
+    const photoError = await uploadPendingPhotos(enrollmentId, uploadedFiles);
+    setGeneratingPdfs(false);
+    if (photoError) {
+      showToast(photoError, "error");
+      return;
+    }
 
     const currentHash = JSON.stringify(formData, Object.keys(formData).sort());
     if (
@@ -191,6 +205,7 @@ export const MatriculasEstudiantes = () => {
 
   return (
     <div className="container mx-auto p-6">
+      <ToastMessage toast={toast} />
       {/* Loading overlay while generating PDFs */}
       {generatingPdfs && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center">
